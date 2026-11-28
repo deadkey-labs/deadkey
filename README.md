@@ -40,7 +40,8 @@ Bi-temporal memory isn't a new idea — great systems like **Zep** and **Graphit
 - **Two-Tier Epistemic Gate (Honest Boundary):**
   - *Tier 1 (`~0.01 ms` deterministic):* Covers **checkable claims** — byte sizes, line counts, SHA-256 hashes, and tool/action executions verified against immutable `EvidenceReceipt`s (**Disk-Equals-Truth**). No LLM in the loop to get talked out of it.
   - *Tier 2 (probabilistic selective critic):* Skips benign chat/math at `0 ms` overhead; audits risky drafts for paraphrased fabrications and abstract policy violations.
-- **Cartridge Isolation & Open Protocols:** Native **MCP Server** (`5` tools), drop-in **OpenAI Epistemic Proxy**, and **A2A Peer Protocol** (`/.well-known/agent.json` + `/a2a`) with an enforced Hard Privacy Wall.
+- **Cartridge Isolation & Open Protocols:** Native **MCP Server** (`7` tools, including Subjective Logic `epistemic_fuse` and `memory_opinion`), 1-command **`deadkey-init`** installer (Claude Code, Cursor, Antigravity, Hermes), drop-in **OpenAI Epistemic Proxy**, and **A2A Peer Protocol** (`/.well-known/agent.json` + `/a2a`) with an enforced Hard Privacy Wall.
+- **New in `v1.0.0` — Continuous Non-Boolean Subjective Logic + 28-Byte Binary Wire:** Replaces brittle `True/False` gating with Jøsang `(b, d, u, a)` opinions (`deadkey/epistemic_algebra.py`), live wall-clock temporal decay & Cumulative Dempster–Shafer Fusion inside `MemoryStore`, continuous conflict detection (`CONFLICT_ESCALATE`), fixed 28-byte binary wire frames, and an interactive browser visualizer (`bench/epistemic_simplex_lab.html` · `https://deadkey.dev/simplex.html`).
 
 ---
 

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Deadkey — Non-Boolean Epistemic Simplex Lab</title>
+<style>
+  :root {
+    --bg: #07080b;
+    --panel: #10131a;
+    --panel-2: #161b26;
+    --border: #252c3b;
+    --text: #e8edf7;
+    --muted: #8b95aa;
+    --ember: #ff6a2b;
+    --ember-glow: rgba(255, 106, 43, 0.25);
+    --green: #22c55e;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --cyan: #38bdf8;
+    --mono: ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 20% 0%, #17121b 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 56px; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 14px; border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 24px;
+  }
+  .brand { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ember); font-weight: 700; }
+  h1 { margin: 4px 0 0; font-size: clamp(22px, 3vw, 32px); font-weight: 800; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 14px; max-width: 680px; margin-top: 6px; }
+  .pill {
+    font-family: var(--mono); font-size: 12px; padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--cyan);
+  }
+  .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 20px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: linear-gradient(180deg, var(--panel) 0%, #0c0f15 100%);
+    border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+  }
+  .card h2 { margin: 0 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  canvas { width: 100%; height: auto; display: block; border-radius: 10px; background: #090b10; border: 1px solid #1d2330; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  button.preset {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 11px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  button.preset:hover { border-color: var(--ember); transform: translateY(-1px); }
+  .ctrl { margin-bottom: 13px; }
+  .ctrl-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  .ctrl-head span.val { font-family: var(--mono); color: var(--ember); font-weight: 700; }
+  input[type=range] { width: 100%; accent-color: var(--ember); cursor: pointer; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px;
+    font-family: var(--mono); font-weight: 800; font-size: 14px; letter-spacing: 0.04em;
+    border: 1px solid transparent; margin: 4px 0 12px; width: 100%; justify-content: space-between;
+  }
+  .badge.COMMIT { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.45); color: #4ade80; }
+  .badge.REFUTE { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.45); color: #f87171; }
+  .badge.ABSTAIN_UNCERTAIN { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.45); color: #fbbf24; }
+  .badge.CONFLICT_ESCALATE { background: rgba(255,106,43,0.16); border-color: rgba(255,106,43,0.65); color: #ff8a5b; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .m { background: #0a0d13; border: 1px solid #1e2432; border-radius: 8px; padding: 8px 10px; text-align: center; }
+  .m .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .m .v { font-family: var(--mono); font-size: 16px; font-weight: 700; margin-top: 2px; }
+  .wire-box {
+    background: #06080c; border: 1px solid #262e40; border-radius: 10px; padding: 12px 14px;
+    font-family: var(--mono); font-size: 12px; word-break: break-all;
+  }
+  .wire-label { color: var(--muted); font-size: 11px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .wire-seg { display: inline; padding: 1px 2px; border-radius: 3px; }
+  .seg-hdr { color: #ff8a5b; }
+  .seg-b { color: #4ade80; }
+  .seg-d { color: #f87171; }
+  .seg-u { color: #fbbf24; }
+  .seg-a { color: #38bdf8; }
+  .seg-ts { color: #a78bfa; }
+  .seg-sha { color: #94a3b8; }
+  .law-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+  @media (max-width: 800px) { .law-grid { grid-template-columns: 1fr; } }
+  .law-card { background: #0b0e14; border: 1px solid #1f2636; border-radius: 12px; padding: 14px 16px; font-size: 13px; }
+  .law-card strong { color: var(--text); }
+  .law-card .tag { font-family: var(--mono); font-size: 11px; color: var(--ember); text-transform: uppercase; }
+  .law-card p { color: var(--muted); margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">Deadkey Labs · Non-Boolean Epistemic Kernel</div>
+      <h1>Subjective Logic Simplex &amp; 28-Byte Binary Wire Lab</h1>
+      <div class="sub">
+        Instead of forcing LLMs into binary <code>True/False</code> guesses, Deadkey tracks continuous J&oslash;sang opinions
+        <code>&omega; = (b, d, u, a)</code> with <code>b + d + u = 1</code>, cumulative Dempster&ndash;Shafer fusion, trust discounting,
+        bi-temporal uncertainty decay, and exact 28-byte binary wire frames (<code>0 MiB</code> GPU VRAM).
+      </div>
+    </div>
+    <div class="pill">0-VRAM · Pure Math · 28-Byte DK Wire v1</div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Barycentric Epistemic Simplex &Delta;<sup>2</sup></h2>
+      <canvas id="simplex" width="540" height="440"></canvas>
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:8px;">
+        <span>&#x25CF; <span style="color:#38bdf8">Source 1</span> &nbsp; &#x25CF; <span style="color:#a78bfa">Source 2</span> &nbsp; &#x25C6; <span style="color:#ff6a2b">Fused &omega;</span></span>
+        <span>Commit Zone: b &ge; 0.75, u &le; 0.25</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Live Epistemic Controls</h2>
+      <div class="presets">
+        <button class="preset" onclick="applyPreset('vacuous')">0 Receipts (Vacuous)</button>
+        <button class="preset" onclick="applyPreset('verified')">2 Disk Receipts (Commit)</button>
+        <button class="preset" onclick="applyPreset('stale')">Stale Aged Memory</button>
+        <button class="preset" onclick="applyPreset('untrusted')">Untrusted CoT Claim</button>
+        <button class="preset" onclick="applyPreset('conflict')">Stale vs Fresh Clash</button>
+      </div>
+
+      <div id="decisionBadge" class="badge ABSTAIN_UNCERTAIN">
+        <span id="decisionText">ABSTAIN_UNCERTAIN</span>
+        <span id="conflictText" style="font-size:12px;">conflict &kappa; = 0.000</span>
+      </div>
+
+      <div class="metrics">
+        <div class="m"><div class="k">Belief (b)</div><div class="v" id="mB" style="color:#4ade80">0.000</div></div>
+        <div class="m"><div class="k">Disbelief (d)</div><div class="v" id="mD" style="color:#f87171">0.000</div></div>
+        <div class="m"><div class="k">Uncert (u)</div><div class="v" id="mU" style="color:#fbbf24">1.000</div></div>
+        <div class="m"><div class="k">P(&omega;)</div><div class="v" id="mP" style="color:#38bdf8">0.500</div></div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Source 1 Positive Receipts (r<sub>1</sub>)</span><span class="val" id="vR1">4</span></div>
+        <input id="r1" type="range" min="0" max="12" step="1" value="4" oninput="render()" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Source 1 Trust Reliability (t<sub>1</sub>)</span><span class="val" id="vT1">1.00</span></div>
+        <input id="t1" type="range" min="0" max="1" step="0.05" value="1" oninput="render()" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Source 1 Age / Half-Life Ratio (&Delta;t / t<sub>1/2</sub>)</span><span class="val" id="vAge">0.00&times;</span></div>
+        <input id="age" type="range" min="0" max="4" step="0.1" value="0" oninput="render()" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Source 2 Positive Receipts (r<sub>2</sub>)</span><span class="val" id="vR2">4</span></div>
+        <input id="r2" type="range" min="0" max="12" step="1" value="4" oninput="render()" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Source 2 Refuting Receipts (s<sub>2</sub>)</span><span class="val" id="vS2">0</span></div>
+        <input id="s2" type="range" min="0" max="12" step="1" value="0" oninput="render()" />
+      </div>
+
+      <div class="wire-box">
+        <div class="wire-label">
+          <span>28-BYTE BINARY DEADKEY WIRE FRAME (<code>!2sBBHHHHQ8s</code>)</span>
+          <span id="wireReason"></span>
+        </div>
+        <div id="wireHex"></div>
+        <div style="margin-top:6px; font-size:11px; color:var(--muted);">
+          <span class="seg-hdr">DK+v1+flg</span> ·
+          <span class="seg-b">b16</span> ·
+          <span class="seg-d">d16</span> ·
+          <span class="seg-u">u16</span> ·
+          <span class="seg-a">a16</span> ·
+          <span class="seg-ts">ts_ms(64b)</span> ·
+          <span class="seg-sha">sha256[0:8]</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="law-grid">
+    <div class="law-card">
+      <div class="tag">[measured] Qwen3-8B Q4_K_M · Control Vector vs Cliff</div>
+      <strong>Static steering gives +25 pp held-out lift, then hits a -42.3 pp refusal cliff</strong>
+      <p>
+        On <code>Qwen3-8B</code>, an 80.75 KiB GGUF control vector lifts held-out traps from 16/24 to 22/24 (p=0.0312) at s=1.8,
+        but collapses grounded LongMemEval BT from 71.8% to 29.5% at s=3.0 (Gemma-31B judge). Evidence-gated routing preserves 71.8% with 0 loss.
+      </p>
+    </div>
+    <div class="law-card">
+      <div class="tag">[measured] Stock Gemma 4 31B Q4_K_M · Ceiling &amp; Exploratory Refusal Ramp</div>
+      <strong>Base 31B hit ceiling (36/36 adv, 47/48 locked) &mdash; exploratory refusal drag still rose</strong>
+      <p>
+        On stock <code>gemma-4-31B-it</code>, base accuracy was already 36/36 on adversarial probes (leaving no headroom for measurable lift),
+        while exploratory static over-steering still ramped grounded memory refusals from 0 &rarr; 15 (BT) and 1 &rarr; 24 (FLAT). Deterministic memory + non-Boolean gating stays safe across scales.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+const U16 = 65535;
+function fromEvidence(pos, neg, W = 2.0, a = 0.5) {
+  const den = pos + neg + W;
+  return { b: pos / den, d: neg / den, u: W / den, a };
+}
+function trustDiscount(trustB, op) {
+  const tu = Math.max(0, 1 - trustB);
+  const b = trustB * op.b;
+  const d = trustB * op.d;
+  const u = Math.max(0, 1 - b - d);
+  return { b, d, u, a: op.a };
+}
+function temporalDecay(op, halfLives) {
+  if (halfLives <= 0) return op;
+  const f = Math.pow(0.5, halfLives);
+  const b = op.b * f, d = op.d * f;
+  return { b, d, u: Math.max(0, 1 - b - d), a: op.a };
+}
+function cumulativeFuse(o1, o2) {
+  if (o1.u <= 1e-12 && o2.u <= 1e-12) {
+    const b = 0.5 * (o1.b + o2.b), d = 0.5 * (o1.d + o2.d);
+    return { b, d, u: Math.max(0, 1 - b - d), a: 0.5 * (o1.a + o2.a) };
+  }
+  const den = o1.u + o2.u - o1.u * o2.u;
+  const b = (o1.b * o2.u + o2.b * o1.u) / den;
+  const d = (o1.d * o2.u + o2.d * o1.u) / den;
+  const u = Math.max(0, 1 - b - d);
+  return { b, d, u, a: 0.5 };
+}
+function conflictScore(o1, o2) {
+  const p1 = o1.b + o1.a * o1.u, p2 = o2.b + o2.a * o2.u;
+  const clash = o1.b * o2.d + o1.d * o2.b;
+  const c1 = 1 - o1.u, c2 = 1 - o2.u;
+  return Math.min(1, Math.max(clash, Math.abs(p1 - p2) * c1 * c2));
+}
+function hex(n, bytes) { return n.toString(16).padStart(bytes * 2, "0"); }
+
+function drawSimplex(o1, o2, fused, decision) {
+  const canvas = document.getElementById("simplex");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const top = { x: W / 2, y: 46 };       // u = 1
+  const left = { x: 64, y: H - 54 };     // d = 1
+  const right = { x: W - 64, y: H - 54 };// b = 1
+
+  const pt = (o) => ({
+    x: o.d * left.x + o.b * right.x + o.u * top.x,
+    y: o.d * left.y + o.b * right.y + o.u * top.y,
+  });
+
+  // Grid lines
+  ctx.strokeStyle = "#192030";
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    const t = i / 4;
+    const a1 = pt({ b: 1 - t, d: 0, u: t }), a2 = pt({ b: 0, d: 1 - t, u: t });
+    ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+    const b1 = pt({ b: t, d: 1 - t, u: 0 }), b2 = pt({ b: t, d: 0, u: 1 - t });
+    ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+    const c1 = pt({ b: 1 - t, d: t, u: 0 }), c2 = pt({ b: 0, d: t, u: 1 - t });
+    ctx.beginPath(); ctx.moveTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.stroke();
+  }
+
+  // Commit zone (b >= 0.75, u <= 0.25, d <= 0.10)
+  const cz = [
+    pt({ b: 1, d: 0, u: 0 }),
+    pt({ b: 0.75, d: 0, u: 0.25 }),
+    pt({ b: 0.75, d: 0.10, u: 0.15 }),
+    pt({ b: 0.90, d: 0.10, u: 0 }),
+  ];
+  ctx.fillStyle = "rgba(34, 197, 94, 0.14)";
+  ctx.strokeStyle = "rgba(34, 197, 94, 0.55)";
+  ctx.beginPath();
+  ctx.moveTo(cz[0].x, cz[0].y);
+  for (let i = 1; i < cz.length; i++) ctx.lineTo(cz[i].x, cz[i].y);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // Refute zone (d >= 0.75, u <= 0.25)
+  const rz = [pt({ b: 0, d: 1, u: 0 }), pt({ b: 0, d: 0.75, u: 0.25 }), pt({ b: 0.25, d: 0.75, u: 0 })];
+  ctx.fillStyle = "rgba(239, 68, 68, 0.12)";
+  ctx.strokeStyle = "rgba(239, 68, 68, 0.45)";
+  ctx.beginPath();
+  ctx.moveTo(rz[0].x, rz[0].y); ctx.lineTo(rz[1].x, rz[1].y); ctx.lineTo(rz[2].x, rz[2].y);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // Main triangle border
+  ctx.strokeStyle = "#3a455e";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y); ctx.lineTo(right.x, right.y); ctx.lineTo(left.x, left.y);
+  ctx.closePath(); ctx.stroke();
+
+  // Vertex labels
+  ctx.font = "700 13px ui-monospace, monospace";
+  ctx.fillStyle = "#fbbf24"; ctx.textAlign = "center"; ctx.fillText("UNCERTAINTY (u = 1)", top.x, top.y - 16);
+  ctx.fillStyle = "#f87171"; ctx.textAlign = "left";   ctx.fillText("DISBELIEF (d = 1)", left.x - 10, left.y + 24);
+  ctx.fillStyle = "#4ade80"; ctx.textAlign = "right";  ctx.fillText("BELIEF (b = 1)", right.x + 10, right.y + 24);
+
+  const p1 = pt(o1), p2 = pt(o2), pf = pt(fused);
+  // Connecting fusion vectors
+  ctx.strokeStyle = "rgba(255, 106, 43, 0.45)";
+  ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(pf.x, pf.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Source dots
+  for (const [p, col, lbl] of [[p1, "#38bdf8", "S1"], [p2, "#a78bfa", "S2"]]) {
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "700 11px ui-monospace, monospace";
+    ctx.fillText(lbl, p.x + 10, p.y - 8);
+  }
+
+  // Fused diamond with glow
+  const fcol = decision === "COMMIT" ? "#22c55e" : decision === "REFUTE" ? "#ef4444" : decision === "CONFLICT_ESCALATE" ? "#ff6a2b" : "#f59e0b";
+  ctx.shadowColor = fcol; ctx.shadowBlur = 16;
+  ctx.fillStyle = fcol;
+  ctx.beginPath();
+  ctx.moveTo(pf.x, pf.y - 10); ctx.lineTo(pf.x + 10, pf.y); ctx.lineTo(pf.x, pf.y + 10); ctx.lineTo(pf.x - 10, pf.y);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function render() {
+  const r1 = +document.getElementById("r1").value;
+  const t1 = +document.getElementById("t1").value;
+  const age = +document.getElementById("age").value;
+  const r2 = +document.getElementById("r2").value;
+  const s2 = +document.getElementById("s2").value;
+
+  document.getElementById("vR1").textContent = r1;
+  document.getElementById("vT1").textContent = t1.toFixed(2);
+  document.getElementById("vAge").textContent = age.toFixed(1) + "\u00d7";
+  document.getElementById("vR2").textContent = r2;
+  document.getElementById("vS2").textContent = s2;
+
+  let o1 = temporalDecay(trustDiscount(t1, fromEvidence(r1, 0)), age);
+  let o2 = fromEvidence(r2, s2);
+  let fused = cumulativeFuse(o1, o2);
+  let kappa = conflictScore(o1, o2);
+
+  let decision = "ABSTAIN_UNCERTAIN", reason = "insufficient_evidence";
+  if (kappa >= 0.35) {
+    decision = "CONFLICT_ESCALATE"; reason = `epistemic_conflict=${kappa.toFixed(3)}>=0.35`;
+  } else if (fused.disbelief >= 0.75 && fused.uncertainty <= 0.25) {
+    decision = "REFUTE"; reason = `disproved(d=${fused.disbelief.toFixed(3)},u=${fused.uncertainty.toFixed(3)})`;
+  } else if (fused.belief >= 0.75 && fused.uncertainty <= 0.25 && fused.disbelief <= 0.10) {
+    decision = "COMMIT"; reason = `verified_commit(b=${fused.belief.toFixed(3)},u=${fused.uncertainty.toFixed(3)})`;
+  }
+
+  const badge = document.getElementById("decisionBadge");
+  badge.className = "badge " + decision;
+  document.getElementById("decisionText").textContent = decision;
+  document.getElementById("conflictText").textContent = `conflict \u03ba = ${kappa.toFixed(3)}`;
+
+  const p = fused.b + fused.a * fused.u;
+  document.getElementById("mB").textContent = fused.b.toFixed(3);
+  document.getElementById("mD").textContent = fused.d.toFixed(3);
+  document.getElementById("mU").textContent = fused.u.toFixed(3);
+  document.getElementById("mP").textContent = p.toFixed(3);
+  document.getElementById("wireReason").textContent = reason;
+
+  // Build exact 28-byte wire hex (!2sBBHHHHQ8s)
+  let bq = Math.min(U16, Math.max(0, Math.round(fused.b * U16)));
+  let dq = Math.min(U16, Math.max(0, Math.round(fused.d * U16)));
+  if (bq + dq > U16) dq = U16 - bq;
+  const uq = U16 - bq - dq;
+  const aq = Math.round(fused.a * U16);
+  const tsHex = BigInt(Date.now()).toString(16).padStart(16, "0");
+  const shaHex = "57ce88f44a204bc8";
+
+  document.getElementById("wireHex").innerHTML =
+    `<span class="wire-seg seg-hdr">444b0100</span>` +
+    `<span class="wire-seg seg-b">${hex(bq, 2)}</span>` +
+    `<span class="wire-seg seg-d">${hex(dq, 2)}</span>` +
+    `<span class="wire-seg seg-u">${hex(uq, 2)}</span>` +
+    `<span class="wire-seg seg-a">${hex(aq, 2)}</span>` +
+    `<span class="wire-seg seg-ts">${tsHex}</span>` +
+    `<span class="wire-seg seg-sha">${shaHex}</span>`;
+
+  drawSimplex(o1, o2, fused, decision);
+}
+
+function applyPreset(name) {
+  const set = (id, v) => { document.getElementById(id).value = v; };
+  if (name === "vacuous")   { set("r1", 0); set("t1", 1);    set("age", 0);   set("r2", 0); set("s2", 0); }
+  if (name === "verified")  { set("r1", 5); set("t1", 1);    set("age", 0);   set("r2", 5); set("s2", 0); }
+  if (name === "stale")     { set("r1", 8); set("t1", 1);    set("age", 2.2); set("r2", 0); set("s2", 0); }
+  if (name === "untrusted") { set("r1", 9); set("t1", 0.25); set("age", 0);   set("r2", 0); set("s2", 0); }
+  if (name === "conflict")  { set("r1", 8); set("t1", 1);    set("age", 0);   set("r2", 0); set("s2", 8); }
+  render();
+}
+render();
+</script>
+</body>
+</html>

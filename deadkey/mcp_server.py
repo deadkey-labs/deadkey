@@ -22,13 +22,19 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .epistemic_algebra import (
+    EpistemicOpinion,
+    evaluate_commit,
+    temporal_decay,
+    trust_discount,
+)
 from .epistemic_gate import EpistemicCommitGate, EvidenceReceipt, build_file_receipt
 from .memory_store import MemoryStore
 from .semantic_critic import SemanticEpistemicCritic, evaluate_hybrid
 from .tool_router import TurnLane
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "deadkey-epistemic-memory", "version": "0.1.0"}
+SERVER_INFO = {"name": "deadkey-epistemic-memory", "version": "1.0.0"}
 
 TOOL_SPECS = [
     {
@@ -117,6 +123,44 @@ TOOL_SPECS = [
             "required": ["user_text", "draft_reply"],
         },
     },
+    {
+        "name": "epistemic_fuse",
+        "description": "Fuse continuous Subjective Logic (b, d, u, a) opinions or evidence counts with optional trust discounting and temporal decay. Returns 4-state decision (COMMIT|REFUTE|ABSTAIN_UNCERTAIN|CONFLICT_ESCALATE), conflict kappa, and fixed 28-byte binary wire frame.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "opinions": {
+                    "type": "array",
+                    "description": "List of opinion/evidence dicts ({belief, disbelief, uncertainty, base_rate?, receipt_hash?, positive?, negative?, prior_weight?, age_seconds?, half_life_seconds?, source_trust_belief?, source_trust_disbelief?})",
+                    "items": {"type": "object"},
+                },
+                "min_belief": {"type": "number", "default": 0.75},
+                "max_uncertainty": {"type": "number", "default": 0.25},
+                "conflict_threshold": {"type": "number", "default": 0.35},
+            },
+            "required": ["opinions"],
+        },
+    },
+    {
+        "name": "memory_opinion",
+        "description": "Inspect (get), reinforce via Cumulative Fusion (fuse), or scan for active epistemic contradictions (conflicts) on bi-temporal SQLite memory records.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["get", "fuse", "conflicts"], "default": "get"},
+                "record_id": {"type": "string", "description": "Memory record ID (J-* or SF-*) for get/fuse"},
+                "query": {"type": "string", "description": "Query string for action='conflicts'"},
+                "positive": {"type": "number", "default": 0.0},
+                "negative": {"type": "number", "default": 0.0},
+                "prior_weight": {"type": "number", "default": 2.0},
+                "receipt_hash": {"type": "string", "default": ""},
+                "half_life_seconds": {"type": "number", "default": 0.0},
+                "source_trust_belief": {"type": "number", "description": "Optional source trust belief in [0,1] for Jøsang trust discounting"},
+                "threshold": {"type": "number", "default": 0.35},
+            },
+            "required": ["action"],
+        },
+    },
 ]
 
 
@@ -151,19 +195,30 @@ class EpistemicMemoryMCPServer:
                 k=int(args.get("k") or 5),
                 include_inactive=bool(args.get("include_inactive", False)),
             )
+            out_hits = []
+            for h in hits:
+                row = {
+                    "id": h.id,
+                    "status": h.status,
+                    "valid_from": h.valid_from,
+                    "score": round(h.score, 4),
+                    "text": h.text,
+                }
+                op = self.store.get_opinion(h.id)
+                if op is not None:
+                    row["opinion"] = {
+                        "b": op["belief"],
+                        "d": op["disbelief"],
+                        "u": op["uncertainty"],
+                        "p": op["projected_probability"],
+                        "decision": op["decision"],
+                        "wire_hex": op["wire_hex"],
+                    }
+                out_hits.append(row)
             return {
                 "ok": True,
-                "count": len(hits),
-                "hits": [
-                    {
-                        "id": h.id,
-                        "status": h.status,
-                        "valid_from": h.valid_from,
-                        "score": round(h.score, 4),
-                        "text": h.text,
-                    }
-                    for h in hits
-                ],
+                "count": len(out_hits),
+                "hits": out_hits,
             }
 
         if name == "memory_record":
@@ -193,7 +248,7 @@ class EpistemicMemoryMCPServer:
             target = self._resolve_in_roots(str(args.get("path") or ""))
             rcpt = build_file_receipt("verify_file_receipt", {"path": str(target)}, target, self.roots)
             full_sha = hashlib.sha256(target.read_bytes()).hexdigest() if (rcpt.ok and target.is_file()) else ""
-            return {
+            out_rcpt: dict[str, Any] = {
                 "ok": rcpt.ok,
                 "resolved_path": rcpt.resolved_path,
                 "root": rcpt.root_label,
@@ -203,6 +258,16 @@ class EpistemicMemoryMCPServer:
                 "sha256_short": rcpt.sha256_short,
                 "preview": rcpt.result_text[:1500],
             }
+            if rcpt.ok:
+                op = EpistemicOpinion.dogmatic_true(receipt_hash=full_sha[:16])
+                out_rcpt["opinion"] = {
+                    "b": 1.0,
+                    "d": 0.0,
+                    "u": 0.0,
+                    "decision": "COMMIT",
+                    "wire_hex": op.pack_wire().hex(),
+                }
+            return out_rcpt
 
         if name == "epistemic_check":
             raw_rcpts = args.get("receipts") or []
@@ -247,6 +312,92 @@ class EpistemicMemoryMCPServer:
                     "elapsed_ms": cv.elapsed_ms,
                 },
             }
+
+        if name == "epistemic_fuse":
+            raw_ops = args.get("opinions") or []
+            parsed: list[EpistemicOpinion] = []
+            for item in raw_ops:
+                if not isinstance(item, dict):
+                    continue
+                rhash = str(item.get("receipt_hash") or "")
+                base_r = float(item.get("base_rate", 0.5))
+                if "positive" in item or "negative" in item:
+                    op = EpistemicOpinion.from_evidence(
+                        positive=float(item.get("positive", 0.0)),
+                        negative=float(item.get("negative", 0.0)),
+                        prior_weight=float(item.get("prior_weight", 2.0)),
+                        base_rate=base_r,
+                        receipt_hash=rhash,
+                    )
+                else:
+                    b = float(item.get("belief", 0.0))
+                    d = float(item.get("disbelief", 0.0))
+                    u = float(item.get("uncertainty", max(0.0, 1.0 - b - d)))
+                    op = EpistemicOpinion(b, d, u, base_rate=base_r, receipt_hash=rhash)
+                if "source_trust_belief" in item and item["source_trust_belief"] is not None:
+                    tb = float(item["source_trust_belief"])
+                    td = float(item.get("source_trust_disbelief", 0.0))
+                    tu = max(0.0, 1.0 - tb - td)
+                    op = trust_discount(EpistemicOpinion(tb, td, tu), op)
+                age_s = float(item.get("age_seconds", 0.0))
+                hl_s = float(item.get("half_life_seconds", 0.0))
+                if age_s > 0 and hl_s > 0:
+                    op = temporal_decay(op, elapsed_seconds=age_s, half_life_seconds=hl_s)
+                parsed.append(op)
+            ev = evaluate_commit(
+                parsed,
+                min_belief=float(args.get("min_belief", 0.75)),
+                max_uncertainty=float(args.get("max_uncertainty", 0.25)),
+                conflict_threshold=float(args.get("conflict_threshold", 0.35)),
+            )
+            wire = ev.opinion.pack_wire()
+            return {
+                "ok": True,
+                "input_count": len(parsed),
+                "decision": ev.decision,
+                "conflict": round(ev.conflict, 6),
+                "reason": ev.reason,
+                "opinion": {
+                    "b": round(ev.opinion.belief, 6),
+                    "d": round(ev.opinion.disbelief, 6),
+                    "u": round(ev.opinion.uncertainty, 6),
+                    "a": round(ev.opinion.base_rate, 6),
+                    "p": round(ev.opinion.projected_probability, 6),
+                    "receipt_hash": ev.opinion.receipt_hash,
+                },
+                "wire_hex": wire.hex(),
+                "wire_bytes": len(wire),
+            }
+
+        if name == "memory_opinion":
+            action = str(args.get("action") or "get").lower()
+            if action == "get":
+                rid = str(args.get("record_id") or "").strip()
+                op = self.store.get_opinion(rid)
+                return {"ok": True, "found": op is not None, "opinion": op}
+            if action == "fuse":
+                rid = str(args.get("record_id") or "").strip()
+                if not rid:
+                    raise ValueError("record_id is required for action='fuse'")
+                st = None
+                if args.get("source_trust_belief") is not None:
+                    tb = float(args["source_trust_belief"])
+                    st = EpistemicOpinion(tb, 0.0, max(0.0, 1.0 - tb))
+                hl = float(args["half_life_seconds"]) if args.get("half_life_seconds") is not None else None
+                res = self.store.fuse_evidence(
+                    rid,
+                    positive=float(args.get("positive", 0.0)),
+                    negative=float(args.get("negative", 0.0)),
+                    prior_weight=float(args.get("prior_weight", 2.0)),
+                    receipt_hash=str(args.get("receipt_hash") or ""),
+                    source_trust=st,
+                    half_life_seconds=hl,
+                )
+                return {"ok": True, "opinion": res}
+            if action == "conflicts":
+                q = str(args.get("query") or "").strip()
+                return self.store.detect_conflicts(q, threshold=float(args.get("threshold", 0.35)))
+            raise ValueError(f"Unsupported memory_opinion action: {action}")
 
         raise KeyError(f"Unknown MCP tool: {name}")
 

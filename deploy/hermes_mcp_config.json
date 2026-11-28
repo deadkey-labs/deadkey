@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "deadkey": {
+      "command": "deadkey-mcp",
+      "args": [
+        "--db",
+        "./deadkey_memory.db",
+        "--root",
+        "."
+      ]
+    }
+  }
+}

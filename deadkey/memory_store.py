@@ -119,6 +119,18 @@ CREATE TABLE IF NOT EXISTS memory_vectors (
     dim INTEGER NOT NULL,
     vec BLOB NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS epistemic_opinions (
+    record_id TEXT PRIMARY KEY,
+    belief REAL NOT NULL,
+    disbelief REAL NOT NULL,
+    uncertainty REAL NOT NULL,
+    base_rate REAL NOT NULL DEFAULT 0.5,
+    receipt_hash TEXT DEFAULT '',
+    half_life_seconds REAL NOT NULL DEFAULT 0.0,
+    updated_ts REAL NOT NULL,
+    wire_frame BLOB NOT NULL
+);
 """
 
 
@@ -370,7 +382,216 @@ class MemoryStore:
                 "changelog": _c("changelog"),
                 "core_blocks": _c("core_blocks"),
                 "retrieval_stats": _c("retrieval_stats"),
+                "epistemic_opinions": _c("epistemic_opinions"),
             }
+
+    # ---- Non-Boolean Subjective Logic Opinions (b, d, u, a) + 28-Byte Wire ----
+    def set_opinion(
+        self,
+        record_id: str,
+        opinion: Any,
+        *,
+        half_life_seconds: float = 0.0,
+        updated_ts: Optional[float] = None,
+    ) -> dict[str, Any]:
+        """Persist a Subjective Logic EpistemicOpinion + 28-byte binary wire frame for a record."""
+        from .epistemic_algebra import EpistemicOpinion, evaluate_commit
+
+        if not isinstance(opinion, EpistemicOpinion):
+            raise TypeError("opinion must be an EpistemicOpinion")
+        rid = (record_id or "").strip()
+        if not rid:
+            raise ValueError("record_id is required")
+        now = float(updated_ts) if updated_ts is not None else time.time()
+        wire = opinion.pack_wire()
+        with self._lock:
+            self.conn.execute(
+                """INSERT INTO epistemic_opinions
+                   (record_id, belief, disbelief, uncertainty, base_rate, receipt_hash, half_life_seconds, updated_ts, wire_frame)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(record_id) DO UPDATE SET
+                     belief = excluded.belief,
+                     disbelief = excluded.disbelief,
+                     uncertainty = excluded.uncertainty,
+                     base_rate = excluded.base_rate,
+                     receipt_hash = excluded.receipt_hash,
+                     half_life_seconds = excluded.half_life_seconds,
+                     updated_ts = excluded.updated_ts,
+                     wire_frame = excluded.wire_frame""",
+                (
+                    rid,
+                    opinion.belief,
+                    opinion.disbelief,
+                    opinion.uncertainty,
+                    opinion.base_rate,
+                    opinion.receipt_hash,
+                    max(0.0, float(half_life_seconds)),
+                    now,
+                    wire,
+                ),
+            )
+            self.conn.commit()
+        ev = evaluate_commit([opinion])
+        return {
+            "record_id": rid,
+            "belief": round(opinion.belief, 6),
+            "disbelief": round(opinion.disbelief, 6),
+            "uncertainty": round(opinion.uncertainty, 6),
+            "base_rate": round(opinion.base_rate, 6),
+            "projected_probability": round(opinion.projected_probability, 6),
+            "decision": ev.decision,
+            "reason": ev.reason,
+            "receipt_hash": opinion.receipt_hash,
+            "half_life_seconds": max(0.0, float(half_life_seconds)),
+            "elapsed_seconds": 0.0,
+            "wire_hex": wire.hex(),
+            "wire_bytes": len(wire),
+        }
+
+    def get_opinion(self, record_id: str, *, now_ts: Optional[float] = None) -> Optional[dict[str, Any]]:
+        """Retrieve a record's Subjective Logic opinion with live temporal decay applied."""
+        from .epistemic_algebra import EpistemicOpinion, evaluate_commit, temporal_decay
+
+        rid = (record_id or "").strip()
+        if not rid:
+            return None
+        with self._lock:
+            row = self.conn.execute(
+                """SELECT record_id, belief, disbelief, uncertainty, base_rate,
+                          receipt_hash, half_life_seconds, updated_ts
+                   FROM epistemic_opinions WHERE record_id = ?""",
+                (rid,),
+            ).fetchone()
+        if not row:
+            return None
+        now = float(now_ts) if now_ts is not None else time.time()
+        elapsed = max(0.0, now - float(row["updated_ts"]))
+        base_op = EpistemicOpinion(
+            belief=float(row["belief"]),
+            disbelief=float(row["disbelief"]),
+            uncertainty=float(row["uncertainty"]),
+            base_rate=float(row["base_rate"]),
+            receipt_hash=str(row["receipt_hash"] or ""),
+            timestamp_ms=int(float(row["updated_ts"]) * 1000),
+        )
+        hl = float(row["half_life_seconds"] or 0.0)
+        live_op = temporal_decay(base_op, elapsed_seconds=elapsed, half_life_seconds=hl) if (hl > 0 and elapsed > 0) else base_op
+        wire = live_op.pack_wire()
+        ev = evaluate_commit([live_op])
+        return {
+            "record_id": rid,
+            "belief": round(live_op.belief, 6),
+            "disbelief": round(live_op.disbelief, 6),
+            "uncertainty": round(live_op.uncertainty, 6),
+            "base_rate": round(live_op.base_rate, 6),
+            "projected_probability": round(live_op.projected_probability, 6),
+            "decision": ev.decision,
+            "reason": ev.reason,
+            "receipt_hash": live_op.receipt_hash,
+            "half_life_seconds": hl,
+            "elapsed_seconds": round(elapsed, 3),
+            "wire_hex": wire.hex(),
+            "wire_bytes": len(wire),
+        }
+
+    def fuse_evidence(
+        self,
+        record_id: str,
+        *,
+        positive: float = 0.0,
+        negative: float = 0.0,
+        prior_weight: float = 2.0,
+        base_rate: float = 0.5,
+        receipt_hash: str = "",
+        source_trust: Any = None,
+        half_life_seconds: Optional[float] = None,
+        now_ts: Optional[float] = None,
+    ) -> dict[str, Any]:
+        """Cumulatively fuse new (optionally trust-discounted) evidence into a record's opinion."""
+        from .epistemic_algebra import EpistemicOpinion, conflict_score, cumulative_fuse, trust_discount
+
+        now = float(now_ts) if now_ts is not None else time.time()
+        incoming = EpistemicOpinion.from_evidence(
+            positive=float(positive),
+            negative=float(negative),
+            prior_weight=float(prior_weight),
+            base_rate=float(base_rate),
+            receipt_hash=receipt_hash,
+            timestamp_ms=int(now * 1000),
+        )
+        if source_trust is not None:
+            incoming = trust_discount(source_trust, incoming)
+
+        prior_dict = self.get_opinion(record_id, now_ts=now)
+        conflict_prior = 0.0
+        if prior_dict is not None:
+            prior_op = EpistemicOpinion(
+                belief=prior_dict["belief"],
+                disbelief=prior_dict["disbelief"],
+                uncertainty=prior_dict["uncertainty"],
+                base_rate=prior_dict["base_rate"],
+                receipt_hash=prior_dict["receipt_hash"],
+                timestamp_ms=int(now * 1000),
+            )
+            conflict_prior = conflict_score(prior_op, incoming)
+            fused = cumulative_fuse(prior_op, incoming)
+            hl = float(half_life_seconds) if half_life_seconds is not None else float(prior_dict["half_life_seconds"])
+        else:
+            fused = incoming
+            hl = float(half_life_seconds) if half_life_seconds is not None else 0.0
+
+        saved = self.set_opinion(record_id, fused, half_life_seconds=hl, updated_ts=now)
+        saved["conflict_with_prior"] = round(conflict_prior, 6)
+        return saved
+
+    def detect_conflicts(
+        self,
+        query: str,
+        *,
+        k: int = 8,
+        threshold: float = 0.35,
+        now_ts: Optional[float] = None,
+    ) -> dict[str, Any]:
+        """Scan recalled active memories for continuous epistemic conflicts (kappa >= threshold)."""
+        from .epistemic_algebra import EpistemicOpinion, conflict_score
+
+        hits = self.recall(query, k=k, include_inactive=False)
+        items: list[tuple[RecallHit, EpistemicOpinion]] = []
+        for h in hits:
+            op_d = self.get_opinion(h.id, now_ts=now_ts)
+            if op_d is not None:
+                op = EpistemicOpinion(
+                    belief=op_d["belief"],
+                    disbelief=op_d["disbelief"],
+                    uncertainty=op_d["uncertainty"],
+                    base_rate=op_d["base_rate"],
+                    receipt_hash=op_d["receipt_hash"],
+                )
+                items.append((h, op))
+
+        conflicts = []
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                h1, o1 = items[i]
+                h2, o2 = items[j]
+                kap = conflict_score(o1, o2)
+                if kap >= threshold:
+                    conflicts.append({
+                        "id_a": h1.id,
+                        "text_a": h1.text[:160],
+                        "id_b": h2.id,
+                        "text_b": h2.text[:160],
+                        "conflict_kappa": round(kap, 6),
+                    })
+        return {
+            "ok": True,
+            "query": query,
+            "records_recalled": len(hits),
+            "records_with_opinions": len(items),
+            "conflict_count": len(conflicts),
+            "decision": "CONFLICT_ESCALATE" if conflicts else "CONSISTENT",
+            "conflicts": conflicts,
+        }
 
     # ---- Thread-Safe Live Memory Writes (Journal, Semantic Facts, Threads, Outcomes) ----
     def add_event(

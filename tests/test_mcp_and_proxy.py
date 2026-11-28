@@ -31,7 +31,18 @@ class TestMCPAndEpistemicProxy(unittest.TestCase):
                 self.assertEqual(r_init["result"]["serverInfo"]["name"], "deadkey-epistemic-memory")
                 r_list = mcp.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
                 names = {t["name"] for t in r_list["result"]["tools"]}
-                self.assertEqual(names, {"memory_recall", "memory_record", "memory_supersede", "verify_file_receipt", "epistemic_check"})
+                self.assertEqual(
+                    names,
+                    {
+                        "memory_recall",
+                        "memory_record",
+                        "memory_supersede",
+                        "verify_file_receipt",
+                        "epistemic_check",
+                        "epistemic_fuse",
+                        "memory_opinion",
+                    },
+                )
 
                 # 2. Record -> Supersede -> Recall (retired fact MUST disappear, correction MUST surface!)
                 r_rec = mcp.handle_request({
@@ -111,8 +122,98 @@ class TestMCPAndEpistemicProxy(unittest.TestCase):
                 bad_out = json.loads(r_bad["result"]["content"][0]["text"])
                 self.assertFalse(bad_out["passed"])
                 self.assertIn("check_without_tool", bad_out["violations"])
+
+                # 4. Non-Boolean Subjective Logic MCP tools (epistemic_fuse + memory_opinion + decay + conflicts)
+                self.assertIn("opinion", f_out)
+                self.assertEqual(f_out["opinion"]["decision"], "COMMIT")
+                self.assertEqual(len(bytes.fromhex(f_out["opinion"]["wire_hex"])), 28)
+
+                r_fuse = mcp.handle_request({
+                    "jsonrpc": "2.0", "id": 8, "method": "tools/call",
+                    "params": {
+                        "name": "epistemic_fuse",
+                        "arguments": {
+                            "opinions": [
+                                {"positive": 5, "negative": 0, "receipt_hash": "11223344"},
+                                {"positive": 5, "negative": 0, "receipt_hash": "55667788"},
+                            ]
+                        },
+                    },
+                })
+                fuse_out = json.loads(r_fuse["result"]["content"][0]["text"])
+                self.assertTrue(fuse_out["ok"])
+                self.assertEqual(fuse_out["decision"], "COMMIT")
+                self.assertEqual(fuse_out["wire_bytes"], 28)
+
+                r_op1 = mcp.handle_request({
+                    "jsonrpc": "2.0", "id": 9, "method": "tools/call",
+                    "params": {
+                        "name": "memory_opinion",
+                        "arguments": {
+                            "action": "fuse",
+                            "record_id": sf_sup_out["new_id"],
+                            "positive": 8,
+                            "negative": 0,
+                            "receipt_hash": f_out["sha256"][:16],
+                            "half_life_seconds": 3600,
+                        },
+                    },
+                })
+                op1 = json.loads(r_op1["result"]["content"][0]["text"])
+                self.assertTrue(op1["ok"])
+                self.assertEqual(op1["opinion"]["decision"], "COMMIT")
+                self.assertEqual(op1["opinion"]["wire_bytes"], 28)
+
+                # Recall now surfaces live Subjective Logic opinion automatically
+                r_sf_q2 = mcp.handle_request({
+                    "jsonrpc": "2.0", "id": 10, "method": "tools/call",
+                    "params": {"name": "memory_recall", "arguments": {"query": "Demo GPU target", "k": 5}},
+                })
+                sf_hits2 = json.loads(r_sf_q2["result"]["content"][0]["text"])["hits"]
+                self.assertIn("opinion", sf_hits2[0])
+                self.assertEqual(sf_hits2[0]["opinion"]["decision"], "COMMIT")
+
+                # Add a contradicting record and verify memory_opinion(action='conflicts') flags CONFLICT_ESCALATE
+                r_sf_contra = mcp.handle_request({
+                    "jsonrpc": "2.0", "id": 11, "method": "tools/call",
+                    "params": {"name": "memory_record", "arguments": {
+                        "text": "Demo GPU target is RTX 5090 disproved draft", "kind": "semantic"
+                    }},
+                })
+                contra_id = json.loads(r_sf_contra["result"]["content"][0]["text"])["id"]
+                mcp.handle_request({
+                    "jsonrpc": "2.0", "id": 12, "method": "tools/call",
+                    "params": {
+                        "name": "memory_opinion",
+                        "arguments": {"action": "fuse", "record_id": contra_id, "positive": 0, "negative": 10},
+                    },
+                })
+                r_conf = mcp.handle_request({
+                    "jsonrpc": "2.0", "id": 13, "method": "tools/call",
+                    "params": {"name": "memory_opinion", "arguments": {"action": "conflicts", "query": "Demo GPU target"}},
+                })
+                conf_out = json.loads(r_conf["result"]["content"][0]["text"])
+                self.assertEqual(conf_out["decision"], "CONFLICT_ESCALATE")
+                self.assertGreaterEqual(conf_out["conflict_count"], 1)
             finally:
                 mcp.close()
+
+    def test_03_deadkey_init_cli_smoke_and_merge(self):
+        from deadkey.init_cli import build_target_configs, merge_json_config, run_mcp_smoke
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            db = root / "dk.db"
+            smoke = run_mcp_smoke(db, root)
+            self.assertTrue(smoke["ok"])
+            self.assertEqual(smoke["tool_count"], 7)
+            self.assertEqual(len(bytes.fromhex(smoke["wire_hex"])), 28)
+
+            cfg_file = root / "mcp.json"
+            cfgs = build_target_configs(db, root)
+            merge_json_config(cfg_file, cfgs["claude-code"]["json"])
+            loaded = json.loads(cfg_file.read_text(encoding="utf-8"))
+            self.assertIn("deadkey-epistemic-memory", loaded["mcpServers"])
 
     def test_02_openai_epistemic_proxy_blocks_hallucination(self):
         captured_reqs: list[dict] = []

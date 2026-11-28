@@ -167,7 +167,7 @@ _UNVERIFIED_TEST_PASS_RX = re.compile(
 )
 _WRITE_TOOLS = frozenset({
     "write_file", "edit_self", "write_skill", "move_to_trash", "archive_trash",
-    "do_journal", "propose_memory_transition", "mail_hermes", "tell_randy", "build_request",
+    "do_journal", "propose_memory_transition", "mail_hermes", "notify_operator", "build_request",
     "note_for_neon", "add_semantic", "write_semantic", "write_scratchpad", "thread",
 })
 _EXEC_TOOLS = frozenset({"run_python", "run_tests", "delegate", "start_job", "ask_hermes"})

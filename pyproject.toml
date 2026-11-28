@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deadkey"
-version = "0.9.6"
+version = "1.0.0"
 description = "A local AI that can't lie about what's on your disk — 0-VRAM bi-temporal SQLite memory, 0.01ms epistemic gate, and cartridge-isolated MCP/A2A/OpenAI proxy."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,6 +18,7 @@ Issues = "https://github.com/deadkey-labs/deadkey/issues"
 
 [project.scripts]
 deadkey-doctor = "deadkey.doctor:main"
+deadkey-init = "deadkey.init_cli:main"
 deadkey-server = "deadkey.server:main"
 deadkey-mcp = "deadkey.mcp_server:main"
 deadkey-proxy = "deadkey.epistemic_proxy:main"

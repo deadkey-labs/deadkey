@@ -51,7 +51,7 @@ TOOL_PACKS: dict[str, set[str]] = {
         "web_search", "get_weather", "read_page", "look_at_screen", "inspect_image_file",
     },
     "collab_async": {
-        "ask_hermes", "mail_hermes", "tell_randy", "build_request", "propose_change",
+        "ask_hermes", "mail_hermes", "notify_operator", "build_request", "propose_change",
         "request_approval", "list_approvals", "delegate", "list_delegations",
         "review_delegation", "start_job", "job_status", "cancel_job", "enqueue_action",
         "list_pending", "cancel_pending", "list_skills", "load_skill", "write_skill",
