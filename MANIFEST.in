@@ -1,0 +1,8 @@
+include README.md
+include CHANGELOG.md
+include LICENSE
+include NOTICE
+include CONTRIBUTING.md
+include CHALLENGE.md
+include deadkey/nemo_relay_assets/*.toml
+include deadkey/nemo_relay_assets/*.json

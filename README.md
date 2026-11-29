@@ -1,11 +1,58 @@
 # DEADKEY
 
-> **Headless 0-VRAM Epistemic World-Model & Verification Kernel — in zero dependencies.**
-> Typed bi-temporal SQLite `entity_claims` + Subjective Logic `(b, d, u, a)` + 64-byte `DK-v2` cache-line binary IR + 4,096-bit bitwise HDC (`0 MiB` GPU VRAM), a `0.01 ms` deterministic epistemic latch, 11-tool MCP server, `deadkey-compile`, NVIDIA NIM / TensorRT-LLM sidecar, and live gRPC-verified NeMo Relay worker — Apache-2.0, pure Python 3.10+ standard library.
+> **Receipt-Bound Inference & Sealed KV — zero-dependency Python 3.10+ stdlib epistemic core and tamper-evident KV integrity.**
+> Bi-temporal SQLite `entity_claims` + **Sealed KV (`DK-KV`)** Merkle-checked, memory-epoch-bound integrity for `llama.cpp` KV slot files + Subjective Logic `(b, d, u, a)` + 64-byte `DK-v2` binary IR + 4,096-bit bitwise HDC (`0 MiB` GPU VRAM), deterministic commit gate, 11-tool MCP server, `deadkey-compile`, and `deadkey-kv` CLI — Apache-2.0.
+> *(Core package uses Python 3.10+ stdlib only; optional integrations — NVIDIA NIM / TensorRT-LLM sidecar, `deadkey[nemo-relay]` gRPC worker, and optional local voice/vision hooks — require their respective external runtimes.)*
 
 *On bare-metal terminals, a dead key holds output until a verified state completes. In Deadkey, nothing commits until the receipt locks.*
 
-### Hero Proof #1 — Sealed 4-Arm `LongMemEval-V2` (`42.76M` Tokens, `N=264` Unseen, Zero LLM Judge)
+### New in `v2.0.0` — Sealed KV (`DK-KV`): Tamper-Evident, Epoch-Bound Integrity for `llama.cpp` KV Slot Files
+
+**What `DK-KV` defends against (and what it does not):**
+- **In scope:** Tampering with saved `llama.cpp` KV slot files on disk, accidental disk corruption, restoring expired/rolled-back snapshots (`max_age_s`), restoring a slot into the wrong model or mismatched `control_vector_scale`, and restoring a slot after bi-temporal facts in `MemoryStore` have been updated or superseded (`memory_epoch_fp`).
+- **Related context (NOT stopped by `DK-KV`):** Recent KV-cache security papers report prompt-injection and KV-poisoning attacks on reused KV state — *Latent-in-the-Middle* ([arXiv:2611.34278](https://arxiv.org/abs/2611.34278), reported up to `44.2%` across KV handoffs via a mapper vs `0.4%` baseline), *HijackKV* ([arXiv:2607.19957](https://arxiv.org/abs/2607.19957), reported average `94%`), and *R2ECAP* ([arXiv:2610.22873](https://arxiv.org/abs/2610.22873), reported up to `79%`). Those attacks poison KV that was **computed honestly from attacker-influenced text**; `DK-KV` would seal that honestly computed KV as valid. `DK-KV` protects *saved KV integrity, model/steering binding, and memory-epoch freshness*, not input prompt sanitization.
+
+**Honest prior-work credit & scope:**
+- `DK-KV` (`deadkey/sealed_kv.py`, CLI `deadkey-kv`) adds Merkle-checked, memory-epoch-bound integrity to `llama.cpp` KV slot files, building on prior signed-KV work including [`kvcache_attest`](https://github.com/ksuma2109/kvcache_attest), *When Latent Agents Lie* ([arXiv:2606.28958](https://arxiv.org/abs/2606.28958)), *KVGov* ([arXiv:2608.09225](https://arxiv.org/abs/2608.09225)), and steering-keyed prefix caching ([RhizoNymph vLLM fork](https://www.rhizonymph.com/blog/activation-steering/)). We found no prior work on bi-temporal memory-epoch KV invalidation (search as of Nov 29, 2026).
+- **Keyed vs. unkeyed integrity:** Without `secret_key` (the CLI default), the `.dkkv` header tag is an unkeyed BLAKE2s-128 hash — it detects **accidental corruption only**, NOT a deliberate attacker with write access who can re-seal the file. With `secret_key` (`>= 16` bytes, `--secret-key-env`), `DK-KV` provides **shared-key software integrity** (constant-time `hmac.compare_digest` keyed BLAKE2s-128 MAC): anyone holding that shared key can seal a file (asymmetric signatures would be needed to prove which specific machine or user sealed it). **This is NOT GPU hardware TEE attestation (e.g., NVIDIA CC / TDX) and does not prove which model weights actually ran.**
+
+**Sidecar format & restore modes (`192`-byte header + `16 × N`-byte leaf table = `6,304 B` for `382` chunks):**
+- Each `.dkkv` sidecar pairs with a stock `llama.cpp` `qsgg` slot file (zero format breakage) and authenticates `file_size`, 4 KiB `qsgg` prefix `header_fp`, `model_fp`, `cvec_scale`, `memory_epoch_fp` (opt-in via `--store-db` / `--memory-epoch-hex`; all-zero explicit epoch fails closed), `created_ms`, BLAKE2s-128 Merkle root over `N` chunks, `header_mac`, and an embedded 64-byte `DKFrameV2`.
+- **Safe default (`restore_sealed_slot`, `lazy_overlap=False`):** Every chunk (`0..N-1`) is hash-checked **before** `POST /slots/{id}?action=restore` touches VRAM.
+- **Opt-in overlapped mode (`lazy_overlap=True` / CLI `--overlap`, single-tenant slot-locked callers only):** Runs a fast Tier A pre-gate (chunk `0`, chunk `N-1`, `K-2` random interior chunks), starts `action=restore`, and runs Tier B full chunk hash-checking concurrently. **Upfront limitations:** (a) Tier A on its own is a fast pre-gate, not a guarantee — for `K=4` of `382` chunks it catches chunk `0` and `N-1` every time, but catches a single corrupted middle chunk only `2/380 ≈ 0.53%` of the time (`tier_a_interior_detection_prob`); (b) overlapped mode is **post-restore recovery**, meaning a tampered middle chunk sits in VRAM briefly until Tier B finishes and triggers `POST /slots/{id}?action=erase`; (c) `restore_sealed_slot` fails closed (`ok=False, verified=False`) if Tier B times out, raises, or has not finished.
+
+**Threat model & known limitations:**
+- Write access to the slot directory without a secret key (or without an external witness) allows re-sealing; even with a key, a local filesystem TOCTOU window remains between Deadkey's verification and `llama-server` reading the path.
+- Rollback of previously valid seals for the same epoch is permitted unless `--max-age-s` is enforced.
+- In opt-in `--overlap` mode without waiting (`wait_for_full_check=False`), a late background erase can wipe a newer restore into the same slot if the caller does not hold a slot lock; a Tier B timeout also erases conservatively even if the file is clean.
+- `memory_epoch_fingerprint` tracks structural IDs, statuses, timestamps, and `length(fact)` (so a same-length in-place edit made directly in SQLite outside the `MemoryStore` API would not change the epoch).
+- BLAKE2s-128 provides `~2^64` collision resistance.
+
+**Shipped pure-Python measurements (`[measured]`, Ryzen 9 9950X3D, Python 3.14, warm OS page cache, `deadkey/sealed_kv.py` as shipped in this wheel):**
+- **`1.60 GB` (`1,600,215,032 B`, `6,045`-token `Gemma-4-31B` `qsgg` slot, `382 × 4 MiB` chunks → `6,304 B` `.dkkv` sidecar):**
+  - `seal_kv_file` (16T, keyed BLAKE2s-128): **`276.2 ms`** (`5.79 GB/s`, `N=1`).
+  - Tier A lazy pre-gate (`K=4`, `16 MiB` read): **`11.9 ms` p50** (`N=5`, range `11.9–15.4 ms`).
+  - Tier B full chunk hash check (`382/382` chunks, 16T): **`279.8 ms` p50** (`N=3`, range `276.8–282.0 ms`, `5.72 GB/s`).
+  - Single-thread Python SHA-256 reference on the same file: `883.4 ms` (`1.81 GB/s`, `N=1`).
+- **Memory-epoch staleness rejection after `MemoryStore.supersede(...)` (`64 MiB` synthetic `qsgg` fixture, `N=30` runs, warm page cache):** **`0.19 ms` p50** (`min 0.18 ms`, `p95 0.34 ms`, `max 4.97 ms`), rejected fail-closed before VRAM load.
+- *Optional native C++20 reference (`[reported, native C++ code not shipped in PyPI wheel]`, same `1.60 GB` fixture, warm page cache): Tier A `7.99 ms` p50 (`N=5`), Tier B `222.6 ms` p50 (`N=3`, `7.19 GB/s`); single-run live RTX 5090 restore timelines: sequential (`228.7 ms` Tier B + `584.4 ms` restore = `822.0 ms` total) vs overlapped (`8.9 ms` Tier A + `725.6 ms` contended restore with `289.0 ms` Tier B hidden inside = `735.1 ms` total).*
+
+```bash
+# Zero-GPU Sealed KV demo (runs in < 1s on modern x86/ARM CPUs):
+# shared-key MAC + memory-epoch invalidation + verify-before-restore + opt-in overlap auto-erase
+python examples/sealed_kv_demo.py
+
+# Seal and verify a llama.cpp slot file from the CLI with shared key + MemoryStore epoch binding
+export DEADKEY_KV_KEY="replace-with-32-byte-random-secret-key"
+deadkey-kv seal ./slot0.bin --model-id gemma-4-31b --cvec-scale 1.8 --store-db ./memory.db --secret-key-env DEADKEY_KV_KEY
+deadkey-kv verify-full ./slot0.bin --model-id gemma-4-31b --cvec-scale 1.8 --store-db ./memory.db --max-age-s 14400 --secret-key-env DEADKEY_KV_KEY
+```
+
+- **`[Experimental]` Multi-Node Epistemic Quorum (`deadkey/epistemic_quorum.py`):**
+  - Provides correlation-discounted Subjective Logic fusion (`averaging_fuse` idempotent at `rho=1.0`, `correlated_fuse(rho=0.35)` to avoid confidence inflation across correlated models), thread-safe per-peer monotonic replay deduplication (`QuorumSession`), and an authenticated append-only off-box `DK-KV` witness ledger (`QuorumWitnessLedger`).
+  - *Experimental status:* Early home-LAN validation (`N=24` cross-family probes on two local GPUs + simulated tamper test) — kept explicitly separate from core `Sealed KV` security claims.
+
+### Benchmark #1 — Sealed 4-Arm `LongMemEval-V2` (`42.76M` Tokens, `N=264` Unseen, Zero LLM Judge)
 
 Compiled strictly zero-leak from 200 raw environment trajectories (never opening evaluation questions) into a `19.24 MB` typed bi-temporal SQLite world-model (`10×` compression, `0 MiB` GPU VRAM) and evaluated under identical `max_tokens=512`, `temp=0`, `seed=42` (`Gemma-4-31B-NVFP4+MTP`) across all `264` unseen held-out questions (`val_milestone=131` + one-shot untouched `test_sealed=133`):
 
@@ -18,7 +65,7 @@ Compiled strictly zero-leak from 200 raw environment trajectories (never opening
 
 *One-shot locked `test_sealed` (`N=133`, never used during iteration): `FLAT_SINGLE 33.1%` / `FLAT_TOOLS 33.1%` (`2.95` tools) → `DEADKEY_RUNBOOK_V2 43.6%` (`0.94` tools, `p=0.020` vs `FLAT_SINGLE`, `p=0.034` vs `FLAT_TOOLS`; `dynamic-env` `17.9% → 41.0%`, `p=0.0225`).*
 
-### Hero Proof #2 — Official ICLR 2025 `LongMemEval` (`knowledge-update`, `N=312` across 4 Architectures & 2 GPUs)
+### Benchmark #2 — Official ICLR 2025 `LongMemEval` (`knowledge-update`, `N=312` across 4 Architectures & 2 GPUs)
 
 - **Pooled (`N=312`, `0 MiB` GPU VRAM, sha `821a2034d219`):** Flat FTS5 RAG **`219/312` (`70.2%`, 95% CI `64.9–75.0%`)** → **Deadkey Bi-Temporal SQLite: `239/312` (`76.6%`, 95% CI `71.6–81.0%`, `+6.4 pp`, exact two-sided McNemar `p=0.0205`)** — no model regressed overall (`44` questions flipped to right, `24` flipped to wrong).
 

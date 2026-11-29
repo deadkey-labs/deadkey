@@ -35,7 +35,7 @@ from .semantic_critic import SemanticEpistemicCritic, evaluate_hybrid
 from .tool_router import TurnLane
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "deadkey-epistemic-memory", "version": "1.3.0"}
+SERVER_INFO = {"name": "deadkey-epistemic-memory", "version": "2.0.0"}
 
 TOOL_SPECS = [
     {

@@ -1,11 +1,20 @@
-"""Deadkey — Headless-first 0-VRAM Epistemic World-Model & Verification Kernel.
+"""Deadkey — Receipt-Bound Inference & Sealed KV (Python 3.10+ standard-library core).
 
 Core zero-dependency public surface:
   - `MemoryStore` — Bi-temporal SQLite WAL + Schema v2 `entity_claims` + Turn-0 `recall_hybrid`
-  - `EpistemicCommitGate`, `EvidenceReceipt`, `TurnLane` — 0.01 ms Disk-Equals-Truth runtime latch
-  - `EpistemicOpinion`, `cumulative_fuse`, `fuse_many`, `temporal_decay`, `trust_discount`,
-    `conflict_score`, `evaluate_commit` — Subjective Logic + 28-byte binary `DK` wire
+  - `seal_kv_file`, `verify_kv_lazy`, `verify_kv_full`, `save_sealed_slot`, `restore_sealed_slot`,
+    `memory_epoch_fingerprint` — Sealed KV (`DK-KV`) Merkle-checked, memory-epoch-bound integrity
+    for `llama.cpp` KV slot files (shared-key software integrity, not hardware TEE attestation)
+  - `EpistemicCommitGate`, `EvidenceReceipt`, `TurnLane` — deterministic Disk-Equals-Truth latch
+  - `EpistemicOpinion`, `EpistemicFrameV2`, `ProvenanceLattice`, `ConformalEpistemicCalibrator`
+    — Subjective Logic `(b, d, u, a)` + 64-byte `DK-v2` binary IR + conformal calibration
+  - `BitwiseHDCIndex`, `compile_repo`, `query_repo_hybrid` — 4,096-bit bitwise HDC & repo world-model
   - `SemanticEpistemicCritic` — optional selective Tier-2 semantic critic
+
+Experimental exports (`deadkey.epistemic_quorum`, marked EXPERIMENTAL — keep separate from core
+Sealed KV claims):
+  - `averaging_fuse`, `correlated_fuse`, `fuse_quorum_frames`, `QuorumSession`,
+    `QuorumWitnessLedger`, `compute_witness_pin_mac`
 """
 from __future__ import annotations
 
@@ -29,16 +38,46 @@ from .epistemic_ir_v2 import (
     slot_fingerprint,
     uncertainty_to_cvec_scale,
 )
+# [Experimental] Multi-node epistemic quorum helpers (see deadkey.epistemic_quorum)
+from .epistemic_quorum import (
+    QuorumSession,
+    QuorumWitnessLedger,
+    averaging_fuse,
+    compute_witness_pin_mac,
+    correlated_fuse,
+    fuse_quorum_frames,
+)
 from .hdc_index import BitwiseHDCIndex, encode_text_hv, hamming_similarity
 from .memory_store import MemoryStore
 from .repo_compiler import compile_repo, query_repo_hybrid
+from .sealed_kv import (
+    memory_epoch_fingerprint,
+    model_fingerprint,
+    read_kv_header,
+    restore_sealed_slot,
+    save_sealed_slot,
+    seal_kv_file,
+    tier_a_interior_detection_prob,
+    verify_kv_full,
+    verify_kv_lazy,
+)
 from .semantic_critic import SemanticEpistemicCritic
 from .tool_router import TurnLane
 
-__version__ = "1.3.0"
+__version__ = "2.0.0"
+
+EXPERIMENTAL_EXPORTS = (
+    "QuorumSession",
+    "QuorumWitnessLedger",
+    "averaging_fuse",
+    "compute_witness_pin_mac",
+    "correlated_fuse",
+    "fuse_quorum_frames",
+)
 
 __all__ = [
     "__version__",
+    "EXPERIMENTAL_EXPORTS",
     "BitwiseHDCIndex",
     "ConformalEpistemicCalibrator",
     "EpistemicCommitGate",
@@ -48,20 +87,35 @@ __all__ = [
     "LatchEvaluation",
     "MemoryStore",
     "ProvenanceLattice",
+    "QuorumSession",
+    "QuorumWitnessLedger",
     "SemanticEpistemicCritic",
     "TurnLane",
+    "averaging_fuse",
     "build_frame_v2",
     "compile_repo",
+    "compute_witness_pin_mac",
     "conflict_score",
+    "correlated_fuse",
     "cumulative_fuse",
     "encode_text_hv",
     "evaluate_commit",
     "fuse_frames_v2",
     "fuse_many",
+    "fuse_quorum_frames",
     "hamming_similarity",
+    "memory_epoch_fingerprint",
+    "model_fingerprint",
     "query_repo_hybrid",
+    "read_kv_header",
+    "restore_sealed_slot",
+    "save_sealed_slot",
+    "seal_kv_file",
     "slot_fingerprint",
     "temporal_decay",
+    "tier_a_interior_detection_prob",
     "trust_discount",
     "uncertainty_to_cvec_scale",
+    "verify_kv_full",
+    "verify_kv_lazy",
 ]
