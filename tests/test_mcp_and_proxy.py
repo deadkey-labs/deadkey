@@ -41,6 +41,8 @@ class TestMCPAndEpistemicProxy(unittest.TestCase):
                         "epistemic_check",
                         "epistemic_fuse",
                         "memory_opinion",
+                        "claim_upsert",
+                        "claim_query",
                     },
                 )
 
@@ -206,7 +208,7 @@ class TestMCPAndEpistemicProxy(unittest.TestCase):
             db = root / "dk.db"
             smoke = run_mcp_smoke(db, root)
             self.assertTrue(smoke["ok"])
-            self.assertEqual(smoke["tool_count"], 7)
+            self.assertEqual(smoke["tool_count"], 9)
             self.assertEqual(len(bytes.fromhex(smoke["wire_hex"])), 28)
 
             cfg_file = root / "mcp.json"

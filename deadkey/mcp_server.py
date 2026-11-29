@@ -34,7 +34,7 @@ from .semantic_critic import SemanticEpistemicCritic, evaluate_hybrid
 from .tool_router import TurnLane
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "deadkey-epistemic-memory", "version": "1.0.1"}
+SERVER_INFO = {"name": "deadkey-epistemic-memory", "version": "1.2.0"}
 
 TOOL_SPECS = [
     {
@@ -159,6 +159,42 @@ TOOL_SPECS = [
                 "threshold": {"type": "number", "default": 0.35},
             },
             "required": ["action"],
+        },
+    },
+    {
+        "name": "claim_upsert",
+        "description": "Upsert a typed bi-temporal entity claim (entity_type, entity_key, predicate, value). Automatically performs Subjective Logic Cumulative Fusion on corroboration, bi-temporal superseding on state change, or conflict escalation in strict mode.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_type": {"type": "string", "description": "Category such as dropdown, table, service, node, config, playbook"},
+                "entity_key": {"type": "string", "description": "Canonical entity identifier"},
+                "predicate": {"type": "string", "description": "Attribute/slot name on the entity"},
+                "value": {"description": "Structured JSON value (scalar, list, or object)"},
+                "namespace": {"type": "string", "default": "default"},
+                "mode": {"type": "string", "enum": ["supersede", "conflict"], "default": "supersede"},
+                "evidence_weight": {"type": "number", "default": 4.0},
+                "receipt_hash": {"type": "string", "default": ""},
+                "source": {"type": "string", "default": "mcp_client"},
+                "half_life_seconds": {"type": "number", "default": 0.0},
+            },
+            "required": ["entity_type", "entity_key", "predicate", "value"],
+        },
+    },
+    {
+        "name": "claim_query",
+        "description": "Query typed bi-temporal entity claims (opinion-weighted FTS5), inspect a complete entity schema, or run Turn-0 Dual-Layer Hybrid Preload (`claims` + verbatim bi-temporal memory) in <5 ms CPU.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["search", "inspect_entity", "hybrid"], "default": "hybrid"},
+                "query": {"type": "string", "default": ""},
+                "entity_key": {"type": "string", "default": ""},
+                "namespace": {"type": "string"},
+                "entity_type": {"type": "string"},
+                "k": {"type": "integer", "default": 5},
+                "include_inactive": {"type": "boolean", "default": False},
+            },
         },
     },
 ]
@@ -398,6 +434,50 @@ class EpistemicMemoryMCPServer:
                 q = str(args.get("query") or "").strip()
                 return self.store.detect_conflicts(q, threshold=float(args.get("threshold", 0.35)))
             raise ValueError(f"Unsupported memory_opinion action: {action}")
+
+        if name == "claim_upsert":
+            return self.store.upsert_claim(
+                entity_type=str(args.get("entity_type") or ""),
+                entity_key=str(args.get("entity_key") or ""),
+                predicate=str(args.get("predicate") or ""),
+                value=args.get("value"),
+                namespace=str(args.get("namespace") or "default"),
+                mode=str(args.get("mode") or "supersede"),
+                evidence_weight=float(args.get("evidence_weight", 4.0)),
+                receipt_hash=str(args.get("receipt_hash") or ""),
+                source=str(args.get("source") or "mcp_client"),
+                half_life_seconds=float(args.get("half_life_seconds", 0.0)),
+            )
+
+        if name == "claim_query":
+            action = str(args.get("action") or "hybrid").lower()
+            ns = str(args["namespace"]) if args.get("namespace") else None
+            et = str(args["entity_type"]) if args.get("entity_type") else None
+            k = int(args.get("k") or 5)
+            inc = bool(args.get("include_inactive", False))
+            if action == "inspect_entity":
+                return self.store.inspect_entity(
+                    str(args.get("entity_key") or ""),
+                    namespace=ns or "default",
+                    include_history=inc,
+                )
+            if action == "search":
+                hits = self.store.query_claims(
+                    str(args.get("query") or ""),
+                    namespace=ns,
+                    entity_type=et,
+                    k=k,
+                    include_inactive=inc,
+                )
+                return {"ok": True, "count": len(hits), "claims": hits}
+            return self.store.recall_hybrid(
+                str(args.get("query") or ""),
+                namespace=ns,
+                entity_type=et,
+                k_claims=k,
+                k_text=k,
+                include_inactive=inc,
+            )
 
         raise KeyError(f"Unknown MCP tool: {name}")
 

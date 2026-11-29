@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Deadkey Epistemic Rail Plugin Config",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "db_path": {
+      "type": "string",
+      "default": "./deadkey_relay_memory.db",
+      "description": "Path to isolated Deadkey bi-temporal SQLite WAL database."
+    },
+    "namespace": {
+      "type": "string",
+      "description": "Optional Schema v2 entity_claims namespace filter."
+    },
+    "recall_k": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32,
+      "default": 4,
+      "description": "Max active valid-time claims and memories injected per LLM request."
+    },
+    "strict_mode": {
+      "type": "boolean",
+      "default": true,
+      "description": "Enforce strict Disk-Equals-Truth commit gate on evidence-gated turns."
+    }
+  }
+}

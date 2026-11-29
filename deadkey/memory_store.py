@@ -131,6 +131,45 @@ CREATE TABLE IF NOT EXISTS epistemic_opinions (
     updated_ts REAL NOT NULL,
     wire_frame BLOB NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS entity_claims (
+    id TEXT PRIMARY KEY,
+    namespace TEXT NOT NULL DEFAULT 'default',
+    entity_type TEXT NOT NULL,
+    entity_key TEXT NOT NULL,
+    predicate TEXT NOT NULL,
+    value_json TEXT NOT NULL,
+    value_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    valid_from TEXT NOT NULL,
+    valid_to TEXT,
+    superseded_by TEXT,
+    obs_count INTEGER NOT NULL DEFAULT 1,
+    belief REAL NOT NULL DEFAULT 0.666667,
+    disbelief REAL NOT NULL DEFAULT 0.0,
+    uncertainty REAL NOT NULL DEFAULT 0.333333,
+    base_rate REAL NOT NULL DEFAULT 0.5,
+    conflict_kappa REAL NOT NULL DEFAULT 0.0,
+    receipt_hash TEXT DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'live',
+    half_life_seconds REAL NOT NULL DEFAULT 0.0,
+    updated_ts REAL NOT NULL,
+    wire_frame BLOB NOT NULL,
+    search_text TEXT NOT NULL
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS entity_claims_fts USING fts5(
+    id UNINDEXED,
+    namespace UNINDEXED,
+    entity_type UNINDEXED,
+    entity_key,
+    predicate,
+    search_text,
+    tokenize='porter unicode61'
+);
+
+CREATE INDEX IF NOT EXISTS idx_ec_slot
+    ON entity_claims(namespace, entity_type, entity_key, predicate, status);
 """
 
 
@@ -383,6 +422,8 @@ class MemoryStore:
                 "core_blocks": _c("core_blocks"),
                 "retrieval_stats": _c("retrieval_stats"),
                 "epistemic_opinions": _c("epistemic_opinions"),
+                "entity_claims_active": _c("entity_claims", "status='ACTIVE'"),
+                "entity_claims_superseded": _c("entity_claims", "status IN ('SUPERSEDED','DISPROVED','CONFLICT')"),
             }
 
     # ---- Non-Boolean Subjective Logic Opinions (b, d, u, a) + 28-Byte Wire ----
@@ -804,3 +845,361 @@ class MemoryStore:
                 ),
             )
             self.conn.commit()
+
+    # ---- Deadkey Schema v2: Typed Bi-Temporal Entity Claims & Turn-0 Hybrid Preload ----
+    def upsert_claim(
+        self,
+        *,
+        entity_type: str,
+        entity_key: str,
+        predicate: str,
+        value: Any,
+        namespace: str = "default",
+        mode: str = "supersede",
+        evidence_weight: float = 4.0,
+        receipt_hash: str = "",
+        source: str = "live",
+        valid_from: Optional[str] = None,
+        half_life_seconds: float = 0.0,
+        now_ts: Optional[float] = None,
+    ) -> dict[str, Any]:
+        """Insert, corroborate (Cumulative Fusion), supersede, or flag conflict on a typed entity slot."""
+        import hashlib
+        import uuid
+        from .epistemic_algebra import (
+            EpistemicOpinion,
+            conflict_score,
+            cumulative_fuse,
+            evaluate_commit,
+        )
+
+        ns = (namespace or "default").strip() or "default"
+        etype = (entity_type or "").strip().lower()
+        ekey = (entity_key or "").strip()
+        pred = (predicate or "").strip()
+        if not etype or not ekey or not pred:
+            raise ValueError("entity_type, entity_key, and predicate are required")
+
+        val_json = json.dumps(value, ensure_ascii=False, sort_keys=True)
+        val_hash = hashlib.sha256(val_json.encode("utf-8")).hexdigest()[:16]
+        now = float(now_ts) if now_ts is not None else time.time()
+        vf = valid_from or time.strftime("%Y-%m-%d", time.gmtime(now))
+        ts_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+        incoming_op = EpistemicOpinion.from_evidence(
+            positive=max(0.1, float(evidence_weight)),
+            negative=0.0,
+            receipt_hash=receipt_hash,
+            timestamp_ms=int(now * 1000),
+        )
+        val_preview = value if isinstance(value, str) else val_json
+        search_text = f"[{etype} | {ekey}] {pred}: {val_preview}"[:4000]
+
+        with self._lock:
+            existing = self.conn.execute(
+                """SELECT id, value_hash, obs_count, belief, disbelief, uncertainty, base_rate,
+                          receipt_hash, half_life_seconds, updated_ts
+                   FROM entity_claims
+                   WHERE namespace = ? AND entity_type = ? AND entity_key = ? AND predicate = ?
+                     AND status = 'ACTIVE'
+                   ORDER BY updated_ts DESC LIMIT 1""",
+                (ns, etype, ekey, pred),
+            ).fetchone()
+
+            if existing and str(existing["value_hash"]) == val_hash:
+                # Corroborating observation -> Automatic Subjective Logic Cumulative Fusion (u -> 0!)
+                cid = str(existing["id"])
+                prior_op = EpistemicOpinion(
+                    belief=float(existing["belief"]),
+                    disbelief=float(existing["disbelief"]),
+                    uncertainty=float(existing["uncertainty"]),
+                    base_rate=float(existing["base_rate"]),
+                    receipt_hash=str(existing["receipt_hash"] or ""),
+                    timestamp_ms=int(float(existing["updated_ts"]) * 1000),
+                )
+                fused = cumulative_fuse(prior_op, incoming_op)
+                obs_n = int(existing["obs_count"]) + 1
+                hl = float(half_life_seconds) if half_life_seconds > 0 else float(existing["half_life_seconds"] or 0.0)
+                wire = fused.pack_wire()
+                self.conn.execute(
+                    """UPDATE entity_claims
+                       SET obs_count = ?, belief = ?, disbelief = ?, uncertainty = ?, base_rate = ?,
+                           receipt_hash = ?, half_life_seconds = ?, updated_ts = ?, wire_frame = ?, source = ?
+                       WHERE id = ?""",
+                    (obs_n, fused.belief, fused.disbelief, fused.uncertainty, fused.base_rate,
+                     fused.receipt_hash, hl, now, wire, source, cid),
+                )
+                self.conn.commit()
+                ev = evaluate_commit([fused])
+                return {
+                    "ok": True,
+                    "action": "corroborated",
+                    "id": cid,
+                    "status": "ACTIVE",
+                    "obs_count": obs_n,
+                    "conflict_kappa": 0.0,
+                    "decision": ev.decision,
+                    "opinion": {
+                        "b": round(fused.belief, 6),
+                        "d": round(fused.disbelief, 6),
+                        "u": round(fused.uncertainty, 6),
+                        "p": round(fused.projected_probability, 6),
+                    },
+                    "wire_hex": wire.hex(),
+                }
+
+            cid = f"EC-{uuid.uuid4().hex[:10]}"
+            conflict_k = 0.0
+            retired_id: Optional[str] = None
+            new_status = "ACTIVE"
+            action = "inserted"
+
+            if existing:
+                prior_op = EpistemicOpinion(
+                    belief=float(existing["belief"]),
+                    disbelief=float(existing["disbelief"]),
+                    uncertainty=float(existing["uncertainty"]),
+                    base_rate=float(existing["base_rate"]),
+                    receipt_hash=str(existing["receipt_hash"] or ""),
+                )
+                # Opposing value on same slot -> compute conflict against prior belief
+                refute_proxy = EpistemicOpinion(
+                    belief=0.0,
+                    disbelief=incoming_op.belief,
+                    uncertainty=1.0 - incoming_op.belief,
+                )
+                conflict_k = conflict_score(prior_op, refute_proxy)
+                if (mode or "supersede").lower() == "conflict":
+                    new_status = "CONFLICT"
+                    action = "conflict_flagged"
+                else:
+                    retired_id = str(existing["id"])
+                    action = "superseded"
+                    self.conn.execute(
+                        "UPDATE entity_claims SET status = 'SUPERSEDED', valid_to = ?, superseded_by = ? WHERE id = ?",
+                        (vf, cid, retired_id),
+                    )
+                    # Record immutable transition in ledger_events
+                    self.conn.execute(
+                        """INSERT INTO ledger_events
+                           (id, timestamp, event_type, source, confidence, entry, status, valid_from, target_id)
+                           VALUES (?, ?, 'CLAIM_TRANSITION', ?, 'high', ?, 'ACTIVE', ?, ?)""",
+                        (f"CT-{uuid.uuid4().hex[:8]}", ts_iso, source, search_text[:500], vf, retired_id),
+                    )
+
+            wire = incoming_op.pack_wire()
+            self.conn.execute(
+                """INSERT INTO entity_claims
+                   (id, namespace, entity_type, entity_key, predicate, value_json, value_hash, status,
+                    valid_from, obs_count, belief, disbelief, uncertainty, base_rate, conflict_kappa,
+                    receipt_hash, source, half_life_seconds, updated_ts, wire_frame, search_text)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    cid, ns, etype, ekey, pred, val_json, val_hash, new_status,
+                    vf, incoming_op.belief, incoming_op.disbelief, incoming_op.uncertainty,
+                    incoming_op.base_rate, conflict_k, receipt_hash, source,
+                    max(0.0, float(half_life_seconds)), now, wire, search_text,
+                ),
+            )
+            self.conn.execute(
+                """INSERT INTO entity_claims_fts (id, namespace, entity_type, entity_key, predicate, search_text)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (cid, ns, etype, ekey, pred, search_text),
+            )
+            self.conn.commit()
+
+        ev = evaluate_commit([incoming_op])
+        decision = "CONFLICT_ESCALATE" if new_status == "CONFLICT" else ev.decision
+        return {
+            "ok": True,
+            "action": action,
+            "id": cid,
+            "retired_id": retired_id,
+            "status": new_status,
+            "obs_count": 1,
+            "conflict_kappa": round(conflict_k, 6),
+            "decision": decision,
+            "opinion": {
+                "b": round(incoming_op.belief, 6),
+                "d": round(incoming_op.disbelief, 6),
+                "u": round(incoming_op.uncertainty, 6),
+                "p": round(incoming_op.projected_probability, 6),
+            },
+            "wire_hex": wire.hex(),
+        }
+
+    def _hydrate_claim_row(self, r: sqlite3.Row, now_ts: float) -> dict[str, Any]:
+        from .epistemic_algebra import EpistemicOpinion, evaluate_commit, temporal_decay
+
+        base_op = EpistemicOpinion(
+            belief=float(r["belief"]),
+            disbelief=float(r["disbelief"]),
+            uncertainty=float(r["uncertainty"]),
+            base_rate=float(r["base_rate"]),
+            receipt_hash=str(r["receipt_hash"] or ""),
+            timestamp_ms=int(float(r["updated_ts"]) * 1000),
+        )
+        hl = float(r["half_life_seconds"] or 0.0)
+        elapsed = max(0.0, now_ts - float(r["updated_ts"]))
+        live_op = temporal_decay(base_op, elapsed_seconds=elapsed, half_life_seconds=hl) if (hl > 0 and elapsed > 0) else base_op
+        ev = evaluate_commit([live_op])
+        try:
+            parsed_val = json.loads(r["value_json"])
+        except Exception:
+            parsed_val = r["value_json"]
+        return {
+            "id": r["id"],
+            "namespace": r["namespace"],
+            "entity_type": r["entity_type"],
+            "entity_key": r["entity_key"],
+            "predicate": r["predicate"],
+            "value": parsed_val,
+            "status": r["status"],
+            "valid_from": r["valid_from"],
+            "valid_to": r["valid_to"],
+            "superseded_by": r["superseded_by"],
+            "obs_count": int(r["obs_count"]),
+            "conflict_kappa": round(float(r["conflict_kappa"]), 6),
+            "source": r["source"],
+            "opinion": {
+                "b": round(live_op.belief, 6),
+                "d": round(live_op.disbelief, 6),
+                "u": round(live_op.uncertainty, 6),
+                "p": round(live_op.projected_probability, 6),
+                "decision": "CONFLICT_ESCALATE" if r["status"] == "CONFLICT" else ev.decision,
+                "wire_hex": live_op.pack_wire().hex(),
+            },
+        }
+
+    def query_claims(
+        self,
+        query: str,
+        *,
+        namespace: Optional[str] = None,
+        entity_type: Optional[str] = None,
+        k: int = 8,
+        include_inactive: bool = False,
+        now_ts: Optional[float] = None,
+    ) -> list[dict[str, Any]]:
+        """Opinion-weighted bi-temporal FTS5 + exact lookup over typed `entity_claims` (<2 ms CPU)."""
+        now = float(now_ts) if now_ts is not None else time.time()
+        tokens = re.findall(r"[a-zA-Z0-9_]{2,}", query or "")
+        if not tokens:
+            return []
+        fts_or = " OR ".join(f'"{t}"' for t in dict.fromkeys(tokens[:10]))
+
+        where = ["entity_claims_fts MATCH ?"]
+        params: list[Any] = [fts_or]
+        if not include_inactive:
+            where.append("c.status = 'ACTIVE'")
+        if namespace:
+            where.append("c.namespace = ?")
+            params.append(namespace)
+        if entity_type:
+            where.append("c.entity_type = ?")
+            params.append(entity_type.lower())
+        params.append(max(k * 3, 18))
+
+        sql = f"""
+            SELECT c.*, bm25(entity_claims_fts) AS rank
+            FROM entity_claims_fts f
+            JOIN entity_claims c ON c.id = f.id
+            WHERE {' AND '.join(where)}
+            ORDER BY rank LIMIT ?
+        """
+        with self._lock:
+            rows = self.conn.execute(sql, params).fetchall()
+
+        scored: list[tuple[float, dict[str, Any]]] = []
+        for r in rows:
+            item = self._hydrate_claim_row(r, now)
+            op = item["opinion"]
+            bm = max(0.01, -float(r["rank"]))
+            # Subjective Logic opinion-weighted ranking: boost high-belief corroborated claims, attenuate uncertain ones!
+            weight = 0.5 + op["b"] - 0.5 * op["u"] - 0.75 * op["d"]
+            final_score = round(bm * max(0.1, weight), 4)
+            item["score"] = final_score
+            scored.append((final_score, item))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return [it for _, it in scored[:k]]
+
+    def inspect_entity(
+        self,
+        entity_key: str,
+        *,
+        namespace: str = "default",
+        include_history: bool = False,
+        now_ts: Optional[float] = None,
+    ) -> dict[str, Any]:
+        """Return the complete compiled typed state of an entity across all predicates (<1 ms CPU)."""
+        now = float(now_ts) if now_ts is not None else time.time()
+        ek = (entity_key or "").strip()
+        ns = (namespace or "default").strip() or "default"
+        status_sql = "" if include_history else " AND status IN ('ACTIVE', 'CONFLICT')"
+        with self._lock:
+            rows = self.conn.execute(
+                f"""SELECT * FROM entity_claims
+                    WHERE namespace = ? AND lower(entity_key) = lower(?){status_sql}
+                    ORDER BY predicate ASC, updated_ts DESC""",
+                (ns, ek),
+            ).fetchall()
+        claims = [self._hydrate_claim_row(r, now) for r in rows]
+        active_slots: dict[str, Any] = {}
+        conflicts: list[dict[str, Any]] = []
+        for c in claims:
+            if c["status"] == "ACTIVE":
+                active_slots[c["predicate"]] = c["value"]
+            elif c["status"] == "CONFLICT":
+                conflicts.append(c)
+        return {
+            "ok": True,
+            "namespace": ns,
+            "entity_key": ek,
+            "active_slots": active_slots,
+            "conflict_count": len(conflicts),
+            "claims": claims,
+        }
+
+    def recall_hybrid(
+        self,
+        query: str,
+        *,
+        namespace: Optional[str] = None,
+        entity_type: Optional[str] = None,
+        k_claims: int = 5,
+        k_text: int = 5,
+        include_inactive: bool = False,
+        now_ts: Optional[float] = None,
+    ) -> dict[str, Any]:
+        """Turn-0 Dual-Layer Hybrid Preload: fuses typed `entity_claims` + verbatim bi-temporal text (<5 ms CPU)."""
+        t0 = time.perf_counter()
+        claims = self.query_claims(
+            query, namespace=namespace, entity_type=entity_type,
+            k=k_claims, include_inactive=include_inactive, now_ts=now_ts,
+        )
+        text_hits = self.recall(query, k=k_text, include_inactive=include_inactive)
+        lines: list[str] = []
+        if claims:
+            lines.append("### Verified Structured Claims (Bi-Temporal + Subjective Logic)")
+            for c in claims:
+                op = c["opinion"]
+                val_s = c["value"] if isinstance(c["value"], str) else json.dumps(c["value"], ensure_ascii=False)
+                lines.append(
+                    f"- [{c['entity_type']} | {c['entity_key']}.{c['predicate']} | obs={c['obs_count']} | "
+                    f"b={op['b']:.2f} u={op['u']:.2f} {op['decision']}] {val_s}"
+                )
+        if text_hits:
+            lines.append("### Verbatim Bi-Temporal Memory")
+            for h in text_hits:
+                lines.append(f"- [{h.id} | {h.status} | {h.valid_from}] {h.text}")
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return {
+            "ok": True,
+            "query": query,
+            "elapsed_ms": elapsed_ms,
+            "claims": claims,
+            "text_hits": [
+                {"id": h.id, "kind": h.kind, "status": h.status, "valid_from": h.valid_from, "score": h.score, "text": h.text}
+                for h in text_hits
+            ],
+            "formatted_context": "\n".join(lines),
+        }

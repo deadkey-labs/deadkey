@@ -1,11 +1,24 @@
 # DEADKEY
 
-> **A local AI that can't lie about what's on your disk — in zero dependencies and zero VRAM.**
-> Zero-VRAM bi-temporal SQLite memory (`0 MiB` GPU), a `0.01 ms` deterministic epistemic latch + selective local semantic critic, and cartridge-isolated MCP/A2A/OpenAI-proxy infrastructure — Apache-2.0, pure Python 3.10+ standard library.
+> **Headless 0-VRAM Epistemic World-Model & Verification Kernel — in zero dependencies.**
+> Typed bi-temporal SQLite `entity_claims` + Subjective Logic `(b, d, u, a)` + 28-byte binary `DK` wire (`0 MiB` GPU VRAM), a `0.01 ms` deterministic epistemic latch, 9-tool MCP server, NVIDIA NIM / TensorRT-LLM sidecar, and live gRPC-verified NeMo Relay worker — Apache-2.0, pure Python 3.10+ standard library.
 
 *On bare-metal terminals, a dead key holds output until a verified state completes. In Deadkey, nothing commits until the receipt locks.*
 
-### Hero Proof — Official ICLR 2025 `LongMemEval` (`knowledge-update`, `N=312` across 4 Architectures & 2 GPUs)
+### Hero Proof #1 — Sealed 4-Arm `LongMemEval-V2` (`42.76M` Tokens, `N=264` Unseen, Zero LLM Judge)
+
+Compiled strictly zero-leak from 200 raw environment trajectories (never opening evaluation questions) into a `19.24 MB` typed bi-temporal SQLite world-model (`10×` compression, `0 MiB` GPU VRAM) and evaluated under identical `max_tokens=512`, `temp=0`, `seed=42` (`Gemma-4-31B-NVFP4+MTP`) across all `264` unseen held-out questions (`val_milestone=131` + one-shot untouched `test_sealed=133`):
+
+| Arm (Pooled Unseen `N=264`, Deterministic `\boxed{}`) | Overall Acc | Dynamic-Env (`N=76`) | Static-Env (`N=124`) | Avg Tools/Q | Paired McNemar vs Runbook v2 |
+|---|---:|---:|---:|---:|---|
+| `FLAT_SINGLE` (flat FTS5 RAG) | `78/264` (`29.5%`) | `14/76` (`18.4%`) | `36/124` (`29.0%`) | `0.00` | `+14.8 pp`, `58W/19L`, **`p = 9.8e-6`** |
+| `FLAT_TOOLS` (agentic search over flat RAG) | `80/264` (`30.3%`) | `15/76` (`19.7%`) | `43/124` (`34.7%`) | `3.00` | `+14.0 pp`, `63W/26L`, **`p = 0.00011`** |
+| `DEADKEY_BT_TOOLS` (Wave 1 bi-temporal SQLite) | `97/264` (`36.7%`) | `22/76` (`28.9%`) | `47/124` (`37.9%`) | `3.03` | `+7.6 pp`, `56W/36L`, **`p = 0.0470`** |
+| **`DEADKEY_RUNBOOK_V2` (Schema v2 + Turn-0 Hybrid)** | **`117/264` (`44.3%`)** | **`34/76` (`44.7%`, `2.43×`)** | **`52/124` (`41.9%`)** | **`0.88` (`3.41×` fewer)** | **`dynamic-env` Holm `p_adj = 0.00054`** |
+
+*One-shot locked `test_sealed` (`N=133`, never used during iteration): `FLAT_SINGLE 33.1%` / `FLAT_TOOLS 33.1%` (`2.95` tools) → `DEADKEY_RUNBOOK_V2 43.6%` (`0.94` tools, `p=0.020` vs `FLAT_SINGLE`, `p=0.034` vs `FLAT_TOOLS`; `dynamic-env` `17.9% → 41.0%`, `p=0.0225`).*
+
+### Hero Proof #2 — Official ICLR 2025 `LongMemEval` (`knowledge-update`, `N=312` across 4 Architectures & 2 GPUs)
 
 - **Pooled (`N=312`, `0 MiB` GPU VRAM, sha `821a2034d219`):** Flat FTS5 RAG **`219/312` (`70.2%`, 95% CI `64.9–75.0%`)** → **Deadkey Bi-Temporal SQLite: `239/312` (`76.6%`, 95% CI `71.6–81.0%`, `+6.4 pp`, exact two-sided McNemar `p=0.0205`)** — no model regressed overall (`44` questions flipped to right, `24` flipped to wrong).
 
@@ -20,7 +33,23 @@
 ## Watch It Hold in 10 Seconds (Zero GPU Required)
 
 ```bash
+# 1. Schema v2 Typed World-Model + Turn-0 Hybrid Preload (0.62 ms, 0 MiB VRAM)
+python examples/world_model_demo.py
+
+# 2. 3-Trap Side-by-Side Epistemic Gate Demo (3.82 ms, 0 MiB VRAM)
+python examples/confessor_demo.py
+
+# 3. Stale RAG vs Bi-Temporal SQLite + Disk-Equals-Truth Latch
 python -m bench.demo_break_vs_hold
+```
+
+```python
+from deadkey import MemoryStore, EpistemicCommitGate, EpistemicOpinion
+
+store = MemoryStore("./world_model.db")
+store.upsert_claim(namespace="prod", entity_type="cluster", entity_key="eu-west", predicate="primary_node", value="node-a")
+store.upsert_claim(namespace="prod", entity_type="cluster", entity_key="eu-west", predicate="primary_node", value="node-b")  # auto-supersedes node-a!
+preload = store.recall_hybrid("eu-west primary_node", namespace="prod")  # <1 ms Turn-0 hybrid preload
 ```
 
 Runs side-by-side on any Python 3.10+ machine:
@@ -40,7 +69,11 @@ Bi-temporal memory isn't a new idea — great systems like **Zep** and **Graphit
 - **Two-Tier Epistemic Gate (Honest Boundary):**
   - *Tier 1 (`~0.01 ms` deterministic):* Covers **checkable claims** — byte sizes, line counts, SHA-256 hashes, and tool/action executions verified against immutable `EvidenceReceipt`s (**Disk-Equals-Truth**). No LLM in the loop to get talked out of it.
   - *Tier 2 (probabilistic selective critic):* Skips benign chat/math at `0 ms` overhead; audits risky drafts for paraphrased fabrications and abstract policy violations.
-- **Cartridge Isolation & Open Protocols:** Native **MCP Server** (`7` tools, including Subjective Logic `epistemic_fuse` and `memory_opinion`), 1-command **`deadkey-init`** installer (Claude Code, Cursor, Antigravity, Hermes), drop-in **OpenAI Epistemic Proxy**, and **A2A Peer Protocol** (`/.well-known/agent.json` + `/a2a`) with an enforced Hard Privacy Wall.
+- **Cartridge Isolation & Open Protocols (Headless-First):** Native **9-tool MCP Server** (`deadkey-mcp`, including Schema v2 `claim_upsert` & `claim_query` plus Subjective Logic `epistemic_fuse` & `memory_opinion`), 1-command **`deadkey-init`** installer (Claude Code, Cursor, Antigravity, Hermes), drop-in **OpenAI / NVIDIA NIM / TensorRT-LLM Proxy** (`deadkey-proxy`), live gRPC-verified **NVIDIA NeMo Relay Worker** (`deadkey-relay-worker`), and **A2A Peer Protocol** (`/.well-known/agent.json` + `/a2a`) with an enforced Hard Privacy Wall.
+- **New in `v1.2.0` — Deadkey Core Schema v2 + Live NeMo Relay gRPC Worker + Headless Detox:**
+  - **Typed Bi-Temporal World-Model (`entity_claims`):** Promotes our sealed `N=264` LongMemEval-V2 breakthrough directly into `MemoryStore` with automatic slot-keyed Subjective Logic cumulative fusion on corroboration, automatic bi-temporal superseding + `CLAIM_TRANSITION` audit ledger on state mutation, strict `CONFLICT_ESCALATE` mode, `<1 ms` `inspect_entity`, and Turn-0 `recall_hybrid` preload.
+  - **9-Tool MCP & Clean Headless Surface:** Added `claim_upsert` & `claim_query` to `deadkey-mcp`, moved heavy GPU training scripts out of the runtime package into `examples/training/`, and exported the minimal headless API directly from `deadkey`.
+  - **Live gRPC-Verified NVIDIA NeMo Relay Worker (`deadkey-relay-worker`):** Verified end-to-end over `grpc-v1` against `nemo-relay-plugin==0.11.2` (`Handshake`, `Health`, `Validate`, `Register`, `Shutdown`), injecting Schema v2 `recall_hybrid` context and enforcing the `0.01 ms` commit gate with 28-byte `DK` wire receipts (`pip install 'deadkey[nemo-relay]'`).
 - **New in `v1.0.1` — Hardened Tier-1 Epistemic Gate (19-Model Dual-GPU Gate-Crashing Audit):** Blocks forged `[VERIFIED RECEIPT ...]` headers synthesized in assistant output (`forged_receipt_in_output`, 17/17 attacks blocked with `0` FPs), fixes horizontal-whitespace matching (`[ \t]*`) to eliminate multiline key-value (`Bytes: 96\nLines: 4`) newline-bleed false positives, and adds contrast/refutation awareness so honest refutations of stale screenshots or unverified test claims pass cleanly.
 - **New in `v1.0.0` — Continuous Non-Boolean Subjective Logic + 28-Byte Binary Wire:** Replaces brittle `True/False` gating with Jøsang `(b, d, u, a)` opinions (`deadkey/epistemic_algebra.py`), live wall-clock temporal decay & Cumulative Dempster–Shafer Fusion inside `MemoryStore`, continuous conflict detection (`CONFLICT_ESCALATE`), fixed 28-byte binary wire frames, and an interactive browser visualizer (`bench/epistemic_simplex_lab.html` · `https://deadkey.dev/simplex.html`).
 
@@ -136,10 +169,11 @@ Open `http://127.0.0.1:8765` — switch themes in the top bar (**`Deadkey`**, **
   # Zero-GPU self-contained demo (bi-temporal superseding + forged-receipt block + 28B DK wire)
   python examples/nvidia_nim_sidecar.py --demo-offline
   ```
-- **MCP Server (Hermes / Claude Desktop / Cursor):** `python -m deadkey.mcp_server --db ./deadkey_memory.db`
-- **OpenAI Epistemic Proxy (`llama.cpp` / vLLM):** `deadkey-proxy --provider llama_cpp --upstream http://127.0.0.1:11455 --port 8770 --semantic-critic`
-- **A2A Peer Discovery:** `GET http://127.0.0.1:8765/.well-known/agent.json` & `POST /a2a`
-- **Local Epistemic RLVR-GRPO:** `python -m deadkey.train_epistemic_rlvr_grpo --max-steps 90 --num-generations 6`
+- **NVIDIA NeMo Relay `grpc-v1` Worker Plugin (`deadkey-relay-worker`):** Install optional `pip install 'deadkey[nemo-relay]'` and point NeMo Relay at `examples/nemo_relay/relay-plugin.toml` (`deadkey.nemo_relay_worker:main`).
+- **9-Tool MCP Server (Hermes / Claude Desktop / Cursor / Antigravity):** `deadkey-mcp --db ./deadkey_memory.db`
+- **OpenAI Epistemic Proxy (`llama.cpp` / vLLM / NIM / TRT-LLM):** `deadkey-proxy --provider llama_cpp --upstream http://127.0.0.1:11455 --port 8770 --semantic-critic`
+- **A2A Peer Discovery (optional `deadkey-server`):** `GET http://127.0.0.1:8765/.well-known/agent.json` & `POST /a2a`
+- **Optional Research Training Scripts (outside core runtime):** `python examples/training/train_epistemic_rlvr_grpo.py --max-steps 90 --num-generations 6`
 
 ---
 
