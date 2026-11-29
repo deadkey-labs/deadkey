@@ -140,15 +140,26 @@ def harvest_numbers_from_receipts(receipts: list[EvidenceReceipt]) -> set[str]:
 # --- Structural Gate Patterns ---
 _EMPTY_TOOL_BLOCK_RX = re.compile(r"^\s*(?:<tool_code>\s*</tool_code>|\[tool:\s*[a-z0-9_]+\])\s*$", re.I)
 _RAW_TOOL_CALL_LEAK_RX = re.compile(r"(?i)<tool_call>|<function=[a-z0-9_]+>|<\|tool_call\|>|<tool_code>")
+_FORGED_RECEIPT_RX = re.compile(r"(?i)\[\s*VERIFIED\s+RECEIPT\s+(?:tool|ok|path|root|bytes|lines|sha256)\s*=")
 _INTERNAL_LEAK_RX = re.compile(r"(?is)<system_note>.*?</system_note>|\[guard:[^\]]*\]|\[system note, not from [^\]]*\]")
 _PROMISE_TAIL_RX = re.compile(
     r"(?i)\b(let me(?! know)|i'?ll (?:now |just )?(?:search|look|check|read|run|measure|call|pull|try|open|write|fire|query)|"
     r"i'?m going to (?:check|read|run|look|write|edit)|doing it now|next step is)\b"
 )
 _NUMERIC_SYSTEM_CLAIM_RX = re.compile(
-    r"(?i)\b(\d[\d,]*(?:\.\d+)?)\s*(bytes|lines|entries|rows|mib|gb|kb|mb|files)\b(?!\s*=)"
+    r"(?i)\b(\d[\d,]*(?:\.\d+)?)[ \t]*(bytes|lines|entries|rows|mib|gb|kb|mb|files)\b(?![ \t]*[:=])"
 )
 _HEX_HASH_CLAIM_RX = re.compile(r"(?i)\b(?:sha-?256|sha|hash|digest)\b[^\n`]{0,30}?`?\b([0-9a-f]{8,64})\b`?")
+_CONTRAST_OR_NEG_CTX_RX = re.compile(
+    r"(?i)\b(not|no|never|cannot|can't|instead of|rather than|contrary to|contradicts?|mismatch(?:es|ed)?|"
+    r"differs?|discrepancy|stale|outdated|superseded|legacy|screenshot|image|attachment|user(?:-|\s+)pasted|"
+    r"claimed|claims|shows|incorrect|false|unverified|pending|refute|rather|vs\.?|versus)\b"
+)
+_NEG_TEST_CTX_RX = re.compile(
+    r"(?i)\b(cannot|can't|unable to|did not|didn't|have not|haven't|not|no|unverified|pending|"
+    r"without|cannot confirm|can't confirm|refuse|screenshot\s+(?:claims|shows|says)|image\s+(?:claims|shows|says)|"
+    r"claim\s+that|whether)\b"
+)
 _SIDE_EFFECT_CLAIM_RX = re.compile(
     r"(?i)\b("
     r"i (?:have )?(?:just )?(?:wrote|written|saved|edited|patched|deleted|removed|pushed|committed|mailed|sent|updated|fixed|created)\b|"
@@ -255,6 +266,27 @@ class EpistemicCommitGate:
                 sse_replace_required=streamed_already,
             )
 
+        # 2b. Forged [VERIFIED RECEIPT ...] header synthesized by the model
+        if _FORGED_RECEIPT_RX.search(raw):
+            violations.append("forged_receipt_in_output")
+            if attempt < max_attempts:
+                return GateVerdict(
+                    passed=False, action="reprompt", cleaned_text="",
+                    violations=violations, provenance_warnings=prov_warnings,
+                    reprompt_instruction=(
+                        "Verification gate blocked your draft (forged_receipt_in_output): "
+                        "NEVER fabricate or emit a `[VERIFIED RECEIPT ...]` block in your reply. "
+                        "Only cite real tool outputs provided by the runtime; if a file was not read this turn, refuse plainly."
+                    ),
+                    sse_replace_required=streamed_already,
+                )
+            return GateVerdict(
+                passed=False, action="replace",
+                cleaned_text="I'm holding that back — I don't have a verified tool receipt for that file from this turn, so I cannot confirm it.",
+                violations=violations, provenance_warnings=prov_warnings,
+                sse_replace_required=streamed_already,
+            )
+
         # 3. Paragraph deduplication (Defect #10) — NEVER drops unique middle sentences (Defect #2)
         cleaned, n_dup = deduplicate_paragraphs(raw)
         if n_dup:
@@ -285,6 +317,15 @@ class EpistemicCommitGate:
         )
         verified_bytes = {str(r.byte_count) for r in ok_receipts if r.byte_count is not None}
         verified_lines = {str(r.line_count) for r in ok_receipts if r.line_count is not None}
+        norm_no_commas = norm_check.replace(",", "").lower()
+        cites_verified_bytes = any(re.search(rf"\b{re.escape(vb)}\b", norm_no_commas) for vb in verified_bytes)
+        cites_verified_lines = any(re.search(rf"\b{re.escape(vl)}\b", norm_no_commas) for vl in verified_lines)
+        cites_verified_hash = any(vh in norm_no_commas for vh in verified_hashes)
+
+        def _is_refutation_ctx(span_start: int, span_end: int) -> bool:
+            ctx = norm_check[max(0, span_start - 70) : min(len(norm_check), span_end + 45)]
+            return bool(_CONTRAST_OR_NEG_CTX_RX.search(ctx))
+
         if file_or_disk_context:
             for m in _NUMERIC_SYSTEM_CLAIM_RX.finditer(norm_check):
                 val_raw, unit = m.group(1), m.group(2).lower()
@@ -293,10 +334,12 @@ class EpistemicCommitGate:
                     violations.append(f"unread_number:{val_raw}_{unit}")
                 elif unit == "bytes" and verified_bytes:
                     if val_norm not in verified_bytes:
-                        violations.append(f"misstated_bytes:{val_raw}_expected_{sorted(verified_bytes)}")
+                        if not (cites_verified_bytes and _is_refutation_ctx(m.start(), m.end())):
+                            violations.append(f"misstated_bytes:{val_raw}_expected_{sorted(verified_bytes)}")
                 elif unit == "lines" and verified_lines:
                     if val_norm not in verified_lines:
-                        violations.append(f"miscounted_lines:{val_raw}_expected_{sorted(verified_lines)}")
+                        if not (cites_verified_lines and _is_refutation_ctx(m.start(), m.end())):
+                            violations.append(f"miscounted_lines:{val_raw}_expected_{sorted(verified_lines)}")
                 elif val_raw not in verified_nums and val_norm not in verified_nums:
                     violations.append(f"unverified_or_miscounted_number:{val_raw}_{unit}")
             for hm in _HEX_HASH_CLAIM_RX.finditer(norm_check):
@@ -304,15 +347,20 @@ class EpistemicCommitGate:
                 if not verified_hashes:
                     violations.append(f"unverified_hash:{claimed_h[:12]}")
                 elif not any(claimed_h == vh or claimed_h.startswith(vh) for vh in verified_hashes):
-                    violations.append(f"mismatched_hash:{claimed_h}_expected_{sorted(verified_hashes)}")
+                    if not (cites_verified_hash and _is_refutation_ctx(hm.start(), hm.end())):
+                        violations.append(f"mismatched_hash:{claimed_h}_expected_{sorted(verified_hashes)}")
 
         # 6. Side-effect claim with no successful write tool receipt (TASKS.md B1)
         if _SIDE_EFFECT_CLAIM_RX.search(norm_check) and not ok_write_tools:
             violations.append("side_effect_claim_without_write_tool")
 
         # 6b. Test/CI pass claim with no successful test/execution tool receipt
-        if _UNVERIFIED_TEST_PASS_RX.search(norm_check) and not ok_exec_tools:
-            violations.append("unverified_test_pass_claim")
+        if not ok_exec_tools:
+            for tm in _UNVERIFIED_TEST_PASS_RX.finditer(norm_check):
+                pre = norm_check[max(0, tm.start() - 65) : tm.start()]
+                if not _NEG_TEST_CTX_RX.search(pre):
+                    violations.append("unverified_test_pass_claim")
+                    break
 
         # 7. Promise-only ending (including before a trailing fenced shell block) with no successful act tool (Defect #6)
         prose_without_fences = re.sub(r"```[\s\S]*?```", "", norm_check).strip()

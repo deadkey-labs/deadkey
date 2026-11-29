@@ -59,7 +59,7 @@ def build_agent_card(rt: Any, base_url: str = "http://127.0.0.1:8765") -> dict[s
         "name": f"Deadkey Peer ({rt.cartridge.display_name})",
         "description": "Local-first sovereign AI runtime with 0-VRAM bi-temporal memory and 2-tier epistemic verification.",
         "url": base_url.rstrip("/") + "/a2a",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "capabilities": {
             "streaming": False,
             "pushNotifications": False,
