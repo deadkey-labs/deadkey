@@ -119,7 +119,9 @@ class TestSchemaV2EntityClaims(unittest.TestCase):
                 tool_names = [t["name"] for t in lst["result"]["tools"]]
                 self.assertIn("claim_upsert", tool_names)
                 self.assertIn("claim_query", tool_names)
-                self.assertEqual(len(tool_names), 9)
+                self.assertEqual(len(tool_names), 11)
+                self.assertIn("repo_compile", tool_names)
+                self.assertIn("repo_query", tool_names)
 
                 u1 = srv.call_tool("claim_upsert", {
                     "entity_type": "table",

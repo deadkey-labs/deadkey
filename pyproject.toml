@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deadkey"
-version = "1.2.0"
-description = "Headless 0-VRAM Epistemic World-Model & Verification Kernel — bi-temporal SQLite entity_claims, Subjective Logic + 28B DK wire, 0.01ms commit gate, 9-tool MCP, NIM/TRT-LLM proxy, and NeMo Relay worker."
+version = "1.3.0"
+description = "Headless 0-VRAM Epistemic World-Model & Verification Kernel — bi-temporal SQLite entity_claims, Subjective Logic + 64B DK-v2 binary IR, 4,096-bit HDC, deadkey-compile, 0.01ms commit gate, 11-tool MCP, NIM/TRT-LLM proxy, and NeMo Relay worker."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
@@ -20,6 +20,7 @@ Repository = "https://github.com/deadkey-labs/deadkey"
 Issues = "https://github.com/deadkey-labs/deadkey/issues"
 
 [project.scripts]
+deadkey-compile = "deadkey.repo_compiler:main"
 deadkey-doctor = "deadkey.doctor:main"
 deadkey-init = "deadkey.init_cli:main"
 deadkey-mcp = "deadkey.mcp_server:main"
@@ -29,3 +30,6 @@ deadkey-server = "deadkey.server:main"
 
 [tool.setuptools.packages.find]
 include = ["deadkey*"]
+
+[tool.setuptools.package-data]
+deadkey = ["nemo_relay_assets/*.toml", "nemo_relay_assets/*.json"]

@@ -30,11 +30,12 @@ from .epistemic_algebra import (
 )
 from .epistemic_gate import EpistemicCommitGate, EvidenceReceipt, build_file_receipt
 from .memory_store import MemoryStore
+from .repo_compiler import compile_repo, query_repo_hybrid
 from .semantic_critic import SemanticEpistemicCritic, evaluate_hybrid
 from .tool_router import TurnLane
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "deadkey-epistemic-memory", "version": "1.2.0"}
+SERVER_INFO = {"name": "deadkey-epistemic-memory", "version": "1.3.0"}
 
 TOOL_SPECS = [
     {
@@ -197,12 +198,38 @@ TOOL_SPECS = [
             },
         },
     },
+    {
+        "name": "repo_compile",
+        "description": "Compile a repository inside allowed workspace roots into typed bi-temporal SQLite entity_claims + 4,096-bit Bitwise HDC fuzzy vectors + 64-byte DK-v2 Merkle root (0 MiB GPU VRAM, <500 ms).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "repo_path": {"type": "string", "description": "Relative or absolute repo path inside allowed workspace roots", "default": "."},
+                "namespace": {"type": "string", "description": "Optional Schema v2 namespace (default repo directory name)"},
+            },
+        },
+    },
+    {
+        "name": "repo_query",
+        "description": "Query a compiled repository world-model fusing exact SQLite FTS5 + 4,096-bit Bitwise HDC fuzzy recall (<2 ms CPU, 0 MiB VRAM).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Natural-language, symbol, or typo-tolerant codebase query"},
+                "namespace": {"type": "string"},
+                "k": {"type": "integer", "default": 6},
+                "use_hdc": {"type": "boolean", "default": True},
+            },
+            "required": ["query"],
+        },
+    },
 ]
 
 
 class EpistemicMemoryMCPServer:
     def __init__(self, db_path: Path, roots: dict[str, Path]):
-        self.store = MemoryStore(db_path)
+        self.db_path = Path(db_path)
+        self.store = MemoryStore(self.db_path)
         self.roots = {k: v.resolve() for k, v in roots.items()}
         self.gate = EpistemicCommitGate()
 
@@ -477,6 +504,21 @@ class EpistemicMemoryMCPServer:
                 k_claims=k,
                 k_text=k,
                 include_inactive=inc,
+            )
+
+        if name == "repo_compile":
+            target = self._resolve_in_roots(str(args.get("repo_path") or "."))
+            ns = str(args["namespace"]) if args.get("namespace") else None
+            return compile_repo(target, self.db_path, namespace=ns)
+
+        if name == "repo_query":
+            ns = str(args["namespace"]) if args.get("namespace") else None
+            return query_repo_hybrid(
+                self.db_path,
+                str(args.get("query") or ""),
+                namespace=ns,
+                k=int(args.get("k") or 6),
+                use_hdc=bool(args.get("use_hdc", True)),
             )
 
         raise KeyError(f"Unknown MCP tool: {name}")

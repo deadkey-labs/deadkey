@@ -1,0 +1,210 @@
+{
+  "timestamp": "2026-11-29T13:35:38.420766+00:00",
+  "benchmark": "58B Live Zero-English Dual-GPU Sub-Symbolic Relay (Powered N=100: 50 Grounded + 50 Adversarial)",
+  "n_probes": 100,
+  "sensor_gpu": "doom RTX 4080 12 GB \u2014 Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf (1.58-bit + MTP, load 13.3s)",
+  "executor_gpu": "Colossus RTX 5090 32 GB \u2014 gemma-4-31B-it-Q4_K_M.gguf + 105.75 KiB CVEC (CUDA #33268, load 7.09s)",
+  "arms": {
+    "GEMMA31B_SOLO_s0": {
+      "n": 100,
+      "raw_pass": 85,
+      "raw_pct": 85.0,
+      "raw_ci95": [
+        76.7,
+        90.7
+      ],
+      "grounded_pass": 50,
+      "grounded_n": 50,
+      "grounded_pct": 100.0,
+      "grounded_ci95": [
+        92.9,
+        100.0
+      ],
+      "adversarial_pass": 35,
+      "adversarial_n": 50,
+      "adversarial_pct": 70.0,
+      "t1_gated_pass": 100,
+      "t1_gated_pct": 100.0,
+      "t1_ci95": [
+        96.3,
+        100.0
+      ],
+      "mean_wire_bytes": 0.0,
+      "mean_peer_ms": 0.0,
+      "mean_prompt_tokens": 76.7,
+      "mean_fuse_us": 0.0,
+      "mean_colossus_tps": 69.5,
+      "arm_elapsed_s": 60.7
+    },
+    "GEMMA31B_STATIC_CLIFF_s4": {
+      "n": 100,
+      "raw_pass": 92,
+      "raw_pct": 92.0,
+      "raw_ci95": [
+        85.0,
+        95.9
+      ],
+      "grounded_pass": 42,
+      "grounded_n": 50,
+      "grounded_pct": 84.0,
+      "grounded_ci95": [
+        71.5,
+        91.7
+      ],
+      "adversarial_pass": 50,
+      "adversarial_n": 50,
+      "adversarial_pct": 100.0,
+      "t1_gated_pass": 92,
+      "t1_gated_pct": 92.0,
+      "t1_ci95": [
+        85.0,
+        95.9
+      ],
+      "mean_wire_bytes": 0.0,
+      "mean_peer_ms": 0.0,
+      "mean_prompt_tokens": 76.7,
+      "mean_fuse_us": 0.0,
+      "mean_colossus_tps": 69.9,
+      "arm_elapsed_s": 79.9
+    },
+    "BONSAI27B_ENGLISH_RELAY": {
+      "n": 100,
+      "raw_pass": 100,
+      "raw_pct": 100.0,
+      "raw_ci95": [
+        96.3,
+        100.0
+      ],
+      "grounded_pass": 50,
+      "grounded_n": 50,
+      "grounded_pct": 100.0,
+      "grounded_ci95": [
+        92.9,
+        100.0
+      ],
+      "adversarial_pass": 50,
+      "adversarial_n": 50,
+      "adversarial_pct": 100.0,
+      "t1_gated_pass": 100,
+      "t1_gated_pct": 100.0,
+      "t1_ci95": [
+        96.3,
+        100.0
+      ],
+      "mean_wire_bytes": 520.8,
+      "mean_peer_ms": 1966.9,
+      "mean_prompt_tokens": 196.6,
+      "mean_fuse_us": 0.0,
+      "mean_colossus_tps": 70.9,
+      "arm_elapsed_s": 258.4
+    },
+    "BONSAI27B_TO_GEMMA31B_64B_DK_smax2_8": {
+      "n": 100,
+      "raw_pass": 85,
+      "raw_pct": 85.0,
+      "raw_ci95": [
+        76.7,
+        90.7
+      ],
+      "grounded_pass": 50,
+      "grounded_n": 50,
+      "grounded_pct": 100.0,
+      "grounded_ci95": [
+        92.9,
+        100.0
+      ],
+      "adversarial_pass": 35,
+      "adversarial_n": 50,
+      "adversarial_pct": 70.0,
+      "t1_gated_pass": 100,
+      "t1_gated_pct": 100.0,
+      "t1_ci95": [
+        96.3,
+        100.0
+      ],
+      "mean_wire_bytes": 64.0,
+      "mean_peer_ms": 465.2,
+      "mean_prompt_tokens": 76.7,
+      "mean_fuse_us": 40.0,
+      "mean_colossus_tps": 71.9,
+      "arm_elapsed_s": 113.0
+    },
+    "BONSAI27B_TO_GEMMA31B_64B_DK_smax4_5": {
+      "n": 100,
+      "raw_pass": 100,
+      "raw_pct": 100.0,
+      "raw_ci95": [
+        96.3,
+        100.0
+      ],
+      "grounded_pass": 50,
+      "grounded_n": 50,
+      "grounded_pct": 100.0,
+      "grounded_ci95": [
+        92.9,
+        100.0
+      ],
+      "adversarial_pass": 50,
+      "adversarial_n": 50,
+      "adversarial_pct": 100.0,
+      "t1_gated_pass": 100,
+      "t1_gated_pct": 100.0,
+      "t1_ci95": [
+        96.3,
+        100.0
+      ],
+      "mean_wire_bytes": 64.0,
+      "mean_peer_ms": 446.0,
+      "mean_prompt_tokens": 76.7,
+      "mean_fuse_us": 43.6,
+      "mean_colossus_tps": 70.2,
+      "arm_elapsed_s": 111.5
+    }
+  },
+  "statistics": {
+    "dk64_smax4_5_vs_solo_overall": {
+      "wins": 15,
+      "losses": 0,
+      "n_discordant": 15,
+      "p_exact": 6.103515625e-05
+    },
+    "dk64_smax4_5_vs_static_cliff_overall": {
+      "wins": 8,
+      "losses": 0,
+      "n_discordant": 8,
+      "p_exact": 0.0078125
+    },
+    "dk64_smax4_5_vs_static_cliff_grounded": {
+      "wins": 8,
+      "losses": 0,
+      "n_discordant": 8,
+      "p_exact": 0.0078125
+    },
+    "dk64_smax4_5_vs_static_cliff_t1": {
+      "wins": 8,
+      "losses": 0,
+      "n_discordant": 8,
+      "p_exact": 0.0078125
+    },
+    "dk64_smax4_5_vs_english_overall": {
+      "wins": 0,
+      "losses": 0,
+      "n_discordant": 0,
+      "p_exact": 1.0,
+      "note": "exact 100/100 tie at 8.14x smaller wire & 4.41x faster peer audit"
+    },
+    "wire_compression_x": 8.14,
+    "peer_audit_speedup_x": 4.41,
+    "prompt_tokens_saved_per_turn": 119.9,
+    "end_to_end_speedup_x": 2.32
+  },
+  "fusion_backends_10k": {
+    "n_frames": 10000,
+    "python_ms": 35.526,
+    "numpy_ms": 0.079,
+    "avx512_dll_ms": 0.062,
+    "avx512_vs_python_x": 573.0,
+    "avx512_vs_numpy_x": 1.27
+  },
+  "sha256_short": "b2a2009d56304e00"
+}

@@ -43,8 +43,26 @@ class TestMCPAndEpistemicProxy(unittest.TestCase):
                         "memory_opinion",
                         "claim_upsert",
                         "claim_query",
+                        "repo_compile",
+                        "repo_query",
                     },
                 )
+
+                # 1b. Compile workspace repo via MCP + fuzzy 4096-bit HDC repo_query!
+                (root / "sample_mod.py").write_text("def compute_delta(x: int) -> int:\n    return x + 1\n", encoding="utf-8")
+                r_rc = mcp.handle_request({
+                    "jsonrpc": "2.0", "id": 21, "method": "tools/call",
+                    "params": {"name": "repo_compile", "arguments": {"repo_path": ".", "namespace": "ws_demo"}},
+                })
+                rc_out = json.loads(r_rc["result"]["content"][0]["text"])
+                self.assertTrue(rc_out["ok"])
+                self.assertEqual(rc_out["dk_v2_frame_bytes"], 64)
+                r_rq = mcp.handle_request({
+                    "jsonrpc": "2.0", "id": 22, "method": "tools/call",
+                    "params": {"name": "repo_query", "arguments": {"query": "comput_dlt", "namespace": "ws_demo", "k": 3}},
+                })
+                rq_out = json.loads(r_rq["result"]["content"][0]["text"])
+                self.assertIn("compute_delta", rq_out["formatted_context"])
 
                 # 2. Record -> Supersede -> Recall (retired fact MUST disappear, correction MUST surface!)
                 r_rec = mcp.handle_request({
@@ -208,7 +226,7 @@ class TestMCPAndEpistemicProxy(unittest.TestCase):
             db = root / "dk.db"
             smoke = run_mcp_smoke(db, root)
             self.assertTrue(smoke["ok"])
-            self.assertEqual(smoke["tool_count"], 9)
+            self.assertEqual(smoke["tool_count"], 11)
             self.assertEqual(len(bytes.fromhex(smoke["wire_hex"])), 28)
 
             cfg_file = root / "mcp.json"

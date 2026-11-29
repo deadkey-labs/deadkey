@@ -292,7 +292,24 @@ class DeadkeyEpistemicRelayWorker(WorkerPlugin):
         ctx.register_llm_execution_intercept("deadkey_epistemic_commit_gate", _on_llm_execution, priority=10)
 
 
-def main() -> None:
+def load_bundled_asset(filename: str) -> str:
+    """Read bundled NeMo Relay manifest or JSON schema from inside the installed `deadkey` wheel."""
+    from importlib.resources import files
+    return files("deadkey").joinpath("nemo_relay_assets", filename).read_text(encoding="utf-8")
+
+
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+    ap = argparse.ArgumentParser(description="Deadkey NVIDIA NeMo Relay grpc-v1 Worker Plugin.")
+    ap.add_argument("--print-manifest", action="store_true", help="Print bundled relay-plugin.toml from the installed wheel and exit.")
+    ap.add_argument("--print-schema", action="store_true", help="Print bundled config.schema.json from the installed wheel and exit.")
+    args = ap.parse_args(argv)
+    if args.print_manifest:
+        print(load_bundled_asset("relay-plugin.toml"), end="")
+        return
+    if args.print_schema:
+        print(load_bundled_asset("config.schema.json"), end="")
+        return
     asyncio.run(serve_plugin(DeadkeyEpistemicRelayWorker()))
 
 

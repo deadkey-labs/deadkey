@@ -7,7 +7,12 @@ import unittest
 from pathlib import Path
 
 from deadkey.epistemic_algebra import EpistemicOpinion, evaluate_commit
-from deadkey.nemo_relay_worker import DeadkeyEpistemicRelayWorker, PluginContext, REAL_NEMO_RELAY_SDK
+from deadkey.nemo_relay_worker import (
+    DeadkeyEpistemicRelayWorker,
+    PluginContext,
+    REAL_NEMO_RELAY_SDK,
+    load_bundled_asset,
+)
 
 
 class _FakeLlmNext:
@@ -34,6 +39,13 @@ def _handlers(ctx: PluginContext):
 
 
 class TestDeadkeyNeMoRelayWorker(unittest.TestCase):
+    def test_bundled_wheel_assets_exist(self) -> None:
+        toml_txt = load_bundled_asset("relay-plugin.toml")
+        schema_txt = load_bundled_asset("config.schema.json")
+        self.assertIn("deadkey.epistemic_rail", toml_txt)
+        self.assertIn("deadkey.nemo_relay_worker:main", toml_txt)
+        self.assertIn("recall_k", schema_txt)
+
     def test_validate_and_diagnostics(self) -> None:
         w = DeadkeyEpistemicRelayWorker()
         self.assertEqual(w.validate({"db_path": "ok.db", "recall_k": 4}), [])
