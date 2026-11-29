@@ -121,9 +121,23 @@ Open `http://127.0.0.1:8765` — switch themes in the top bar (**`Deadkey`**, **
 
 ![Deadkey UI](assets/ui_deadkey_theme.png)
 
-### Drop-In Integrations
+### Drop-In Integrations (0 MiB GPU VRAM Sidecar)
+- **New in `v1.1.0` — NVIDIA NIM & TensorRT-LLM Sidecar (`deadkey-proxy`):** Native `--provider` presets (`nvidia_nim_local`, `nvidia_nim_cloud` with loopback-locked `NVIDIA_API_KEY` bind guard, `tensorrt_llm`, `vllm`, `llama_cpp`), live `X-Deadkey-Gate-Passed` + 28-byte `X-Deadkey-Wire-Hex` response headers, and zero-GPU offline demo (`examples/nvidia_nim_sidecar.py --demo-offline`).
+  ```bash
+  # Self-hosted NVIDIA NIM container or TensorRT-LLM (trtllm-serve on :8000)
+  deadkey-proxy --provider nvidia_nim_local --port 8788 --db ./nim_memory.db
+  deadkey-proxy --provider tensorrt_llm --upstream http://127.0.0.1:8000 --port 8788
+
+  # NVIDIA NIM Cloud / API Catalog (reads NVIDIA_API_KEY automatically; keep --host 127.0.0.1!)
+  # Security note: server-side API-key injection is restricted to loopback by default so
+  # unauthenticated LAN callers cannot spend your NVIDIA API quota.
+  deadkey-proxy --provider nvidia_nim_cloud --default-model nvidia/llama-3.3-nemotron-super-49b-v1
+
+  # Zero-GPU self-contained demo (bi-temporal superseding + forged-receipt block + 28B DK wire)
+  python examples/nvidia_nim_sidecar.py --demo-offline
+  ```
 - **MCP Server (Hermes / Claude Desktop / Cursor):** `python -m deadkey.mcp_server --db ./deadkey_memory.db`
-- **OpenAI Epistemic Proxy:** `python -m deadkey.epistemic_proxy --upstream http://127.0.0.1:11455 --port 8770 --semantic-critic`
+- **OpenAI Epistemic Proxy (`llama.cpp` / vLLM):** `deadkey-proxy --provider llama_cpp --upstream http://127.0.0.1:11455 --port 8770 --semantic-critic`
 - **A2A Peer Discovery:** `GET http://127.0.0.1:8765/.well-known/agent.json` & `POST /a2a`
 - **Local Epistemic RLVR-GRPO:** `python -m deadkey.train_epistemic_rlvr_grpo --max-steps 90 --num-generations 6`
 
