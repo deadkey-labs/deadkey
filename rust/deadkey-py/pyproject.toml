@@ -1,0 +1,14 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "deadkey-core"
+version = "0.1.0"
+description = "Native Rust PyO3 accelerator for Deadkey (64B DK-v2, AVX-512 4096b HDC, parallel DK-KV)"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+
+[tool.maturin]
+module-name = "_deadkey_core"
+features = ["pyo3/extension-module"]

@@ -18,6 +18,7 @@ Sealed KV claims):
 """
 from __future__ import annotations
 
+from ._native import native_available, native_backend_info
 from .epistemic_algebra import (
     EpistemicOpinion,
     LatchEvaluation,
@@ -34,9 +35,11 @@ from .epistemic_ir_v2 import (
     EpistemicFrameV2,
     ProvenanceLattice,
     build_frame_v2,
+    fuse_frames_batch_v2,
     fuse_frames_v2,
     slot_fingerprint,
     uncertainty_to_cvec_scale,
+    uncertainty_to_sampling_params,
 )
 # [Experimental] Multi-node epistemic quorum helpers (see deadkey.epistemic_quorum)
 from .epistemic_quorum import (
@@ -64,7 +67,7 @@ from .sealed_kv import (
 from .semantic_critic import SemanticEpistemicCritic
 from .tool_router import TurnLane
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 EXPERIMENTAL_EXPORTS = (
     "QuorumSession",
@@ -100,12 +103,15 @@ __all__ = [
     "cumulative_fuse",
     "encode_text_hv",
     "evaluate_commit",
+    "fuse_frames_batch_v2",
     "fuse_frames_v2",
     "fuse_many",
     "fuse_quorum_frames",
     "hamming_similarity",
     "memory_epoch_fingerprint",
     "model_fingerprint",
+    "native_available",
+    "native_backend_info",
     "query_repo_hybrid",
     "read_kv_header",
     "restore_sealed_slot",
@@ -116,6 +122,7 @@ __all__ = [
     "tier_a_interior_detection_prob",
     "trust_discount",
     "uncertainty_to_cvec_scale",
+    "uncertainty_to_sampling_params",
     "verify_kv_full",
     "verify_kv_lazy",
 ]

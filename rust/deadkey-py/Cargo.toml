@@ -1,0 +1,14 @@
+[package]
+name = "deadkey-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PyO3/Maturin native Python extension (_deadkey_core) for Deadkey Labs"
+
+[lib]
+name = "_deadkey_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+deadkey-core = { path = "../deadkey-core" }
+pyo3 = { version = "0.27", features = ["extension-module", "abi3-py310"] }

@@ -50,6 +50,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Optional
 
+from ._native import get_native_core
 from .epistemic_algebra import EpistemicOpinion, temporal_decay
 from .epistemic_ir_v2 import (
     FLAG_CONFLICT,
@@ -267,6 +268,10 @@ def compute_merkle_root(leaves: list[bytes]) -> bytes:
     """ProvenanceLattice-compatible BLAKE2s-128 Merkle root over 16-byte chunk leaves."""
     if not leaves:
         return blake2s_128(b"DKEMPTY")
+    if len(leaves) >= 8:
+        native = get_native_core()
+        if native is not None:
+            return bytes(native.py_merkle_root(leaves))
     level = list(leaves)
     while len(level) > 1:
         nxt: list[bytes] = []
@@ -422,12 +427,81 @@ def seal_kv_file(
 
     kv_p = Path(kv_path)
     sc_p = Path(sidecar_path) if sidecar_path else sidecar_path_for(kv_p)
+    csize = max(4096, int(chunk_size))
+    hl = float(half_life_s) if half_life_s > 0 else 14400.0
+    mfp = model_fp if model_fp is not None else model_fingerprint(model_id)
+    efp = memory_epoch_fp if memory_epoch_fp is not None else (b"\x00" * 16)
+    sfp = (
+        hashlib.blake2s(f"DKSLOT:{tenant_id}|kv_slot|slot_{slot_id}|{kv_p.name}".encode("utf-8"), digest_size=16, key=key_b).digest()
+        if key_b
+        else slot_fingerprint(tenant_id, "kv_slot", f"slot_{slot_id}", kv_p.name)
+    )
+
+    native = get_native_core()
+    if native is not None:
+        try:
+            if not kv_p.is_file():
+                return {"ok": False, "status_code": DKKV_ERR_IO_KV, "status": DKKV_STATUS_NAMES[DKKV_ERR_IO_KV], "backend": "rust_pyo3"}
+            tok_cnt = int(token_count)
+            if tok_cnt == 0:
+                head12 = _read_chunk_at(kv_p, 0, 12)
+                if len(head12) >= 12 and head12[:4] == b"qsgg":
+                    tok_cnt = int(struct.unpack_from("<I", head12, 8)[0])
+        except OSError:
+            return {"ok": False, "status_code": DKKV_ERR_IO_KV, "status": DKKV_STATUS_NAMES[DKKV_ERR_IO_KV], "backend": "rust_pyo3"}
+
+        r = native.py_seal_kv_file(
+            str(kv_p),
+            str(sc_p),
+            chunk_size=csize,
+            slot_id=int(slot_id),
+            token_count=tok_cnt,
+            cvec_scale=float(cvec_scale),
+            half_life_s=hl,
+            model_fp=mfp,
+            memory_epoch_fp=efp,
+            slot_fp=sfp,
+            secret_key=key_b if key_b else None,
+            num_threads=int(threads),
+        )
+        rc = int(r["status"])
+        if not r["ok"]:
+            return {
+                "ok": False,
+                "status_code": rc,
+                "status": DKKV_STATUS_NAMES.get(rc, f"unknown_{rc}"),
+                "backend": "rust_pyo3",
+            }
+        frame = EpistemicFrameV2.unpack(r["frame64"])
+        sc_bytes = sc_p.stat().st_size if sc_p.is_file() else (192 + int(r["chunk_count"]) * 16)
+        return {
+            "ok": True,
+            "status_code": DKKV_OK,
+            "status": "ok",
+            "backend": "rust_pyo3",
+            "integrity_model": "shared_key_blake2s_mac" if key_b else "unkeyed_blake2s_merkle",
+            "epoch_bound": efp != (b"\x00" * 16),
+            "kv_path": str(kv_p),
+            "sidecar_path": str(sc_p),
+            "sidecar_bytes": sc_bytes,
+            "file_size": int(r["file_size"]),
+            "chunk_size": csize,
+            "chunk_count": int(r["chunk_count"]),
+            "chunks_verified": int(r["chunks_verified"]),
+            "chunks_failed": int(r["chunks_failed"]),
+            "token_count": tok_cnt,
+            "threads_used": int(r["threads_used"]),
+            "elapsed_ms": round(float(r["elapsed_ms"]), 3),
+            "throughput_gb_s": round(float(r["throughput_gb_s"]), 3),
+            "merkle_root_hex": bytes(r["merkle_root"]).hex(),
+            "frame_hex": frame.pack().hex(),
+            "opinion": _frame_opinion_dict(frame),
+        }
+
     try:
         if not kv_p.is_file():
             return {"ok": False, "status_code": DKKV_ERR_IO_KV, "status": DKKV_STATUS_NAMES[DKKV_ERR_IO_KV]}
         fsize = kv_p.stat().st_size
-        csize = max(4096, int(chunk_size))
-        hl = float(half_life_s) if half_life_s > 0 else 14400.0
         n_chunks = 1 if fsize == 0 else ((fsize + csize - 1) // csize)
         n_threads = max(1, min(int(threads) if threads > 0 else (os.cpu_count() or 4), 16, n_chunks))
 
@@ -463,13 +537,6 @@ def seal_kv_file(
 
     mroot = compute_merkle_root(leaves)
     ts_ms = int(time.time() * 1000)
-    mfp = model_fp if model_fp is not None else model_fingerprint(model_id)
-    efp = memory_epoch_fp if memory_epoch_fp is not None else (b"\x00" * 16)
-    sfp = (
-        hashlib.blake2s(f"DKSLOT:{tenant_id}|kv_slot|slot_{slot_id}|{kv_p.name}".encode("utf-8"), digest_size=16, key=key_b).digest()
-        if key_b
-        else slot_fingerprint(tenant_id, "kv_slot", f"slot_{slot_id}", kv_p.name)
-    )
 
     prefix112 = DKKV_HEADER_PREFIX_STRUCT.pack(
         DKKV_MAGIC, DKKV_VERSION, csize, n_chunks, fsize, ts_ms,
@@ -513,6 +580,7 @@ def seal_kv_file(
         "ok": True,
         "status_code": DKKV_OK,
         "status": "ok",
+        "backend": "pure_python",
         "integrity_model": "shared_key_blake2s_mac" if key_b else "unkeyed_blake2s_merkle",
         "epoch_bound": efp != (b"\x00" * 16),
         "kv_path": str(kv_p),
@@ -670,13 +738,70 @@ def verify_kv_lazy(
     sc_p = Path(sidecar_path) if sidecar_path else sidecar_path_for(kv_p)
     ts_now = int(now_ms) if now_ms > 0 else int(time.time() * 1000)
     key_b, key_ok = _normalize_key(secret_key)
-    if not key_ok:
+    if (
+        not key_ok
+        or not math.isfinite(expected_cvec_scale)
+        or not math.isfinite(max_age_s)
+        or (expected_memory_epoch_fp is not None and (len(expected_memory_epoch_fp) != 16 or expected_memory_epoch_fp == (b"\x00" * 16)))
+        or (expected_model_fp is not None and len(expected_model_fp) != 16)
+    ):
         cf = _build_conflict_frame(b"\x00" * 16, b"\x00" * 16, ts_now)
         return {
             "ok": False, "tier": "tier_a_lazy", "status_code": DKKV_ERR_INVALID_ARG,
             "status": DKKV_STATUS_NAMES[DKKV_ERR_INVALID_ARG], "elapsed_ms": 0.0,
             "frame_hex": cf.pack().hex(), "opinion": _frame_opinion_dict(cf),
         }
+
+    native = get_native_core()
+    if native is not None:
+        exp_mfp = expected_model_fp if expected_model_fp is not None else (
+            model_fingerprint(expected_model_id) if expected_model_id else None
+        )
+        if exp_mfp == (b"\x00" * 16):
+            exp_mfp = None
+        seed_used = int(challenge_seed) if challenge_seed else secrets.randbits(64)
+        r = native.py_verify_kv_lazy(
+            str(kv_p),
+            str(sc_p),
+            expected_model_fp=exp_mfp,
+            expected_epoch_fp=expected_memory_epoch_fp,
+            expected_cvec_scale=float(expected_cvec_scale) if expected_cvec_scale >= 0.0 else None,
+            spot_chunks=max(1, int(spot_chunks)),
+            challenge_seed=seed_used,
+            max_age_s=float(max_age_s) if max_age_s > 0.0 else None,
+            now_ms=ts_now,
+            secret_key=key_b if key_b else None,
+        )
+        rc = int(r["status"])
+        frame = EpistemicFrameV2.unpack(r["frame64"])
+        fsize = int(r["file_size"])
+        n_chunks = int(r["chunk_count"])
+        chunks_ver = int(r["chunks_verified"])
+        bytes_checked = int(r["bytes_checked"])
+        verified_byte_frac = (bytes_checked / float(fsize)) if fsize > 0 else 1.0
+        out: dict[str, Any] = {
+            "ok": bool(r["ok"]),
+            "tier": "tier_a_lazy",
+            "backend": "rust_pyo3",
+            "status_code": rc,
+            "status": DKKV_STATUS_NAMES.get(rc, f"unknown_{rc}"),
+            "file_size": fsize,
+            "chunk_count": n_chunks,
+            "chunks_verified": chunks_ver,
+            "chunks_failed": int(r["chunks_failed"]),
+            "first_bad_chunk": int(r["first_bad_chunk"]),
+            "first_bad_offset": int(r["first_bad_offset"]),
+            "challenge_seed": seed_used,
+            "elapsed_ms": round(float(r["elapsed_ms"]), 3),
+            "throughput_gb_s": round(float(r["throughput_gb_s"]), 3),
+            "merkle_root_hex": bytes(r["merkle_root"]).hex(),
+            "frame_hex": frame.pack().hex(),
+            "opinion": _frame_opinion_dict(frame),
+        }
+        if r["ok"]:
+            out["verified_byte_fraction"] = round(verified_byte_frac, 6)
+            out["interior_single_chunk_catch_prob"] = tier_a_interior_detection_prob(n_chunks, chunks_ver, 1)
+        return out
 
     rc, meta, leaves = _load_and_validate_metadata(
         kv_p, sc_p,
@@ -802,6 +927,7 @@ def verify_kv_lazy(
     return {
         "ok": True,
         "tier": "tier_a_lazy",
+        "backend": "pure_python",
         "status_code": DKKV_OK,
         "status": "ok",
         "file_size": fsize,
@@ -840,12 +966,95 @@ def verify_kv_full(
     sc_p = Path(sidecar_path) if sidecar_path else sidecar_path_for(kv_p)
     ts_now = int(now_ms) if now_ms > 0 else int(time.time() * 1000)
     key_b, key_ok = _normalize_key(secret_key)
-    if not key_ok:
+    if (
+        not key_ok
+        or not math.isfinite(expected_cvec_scale)
+        or not math.isfinite(max_age_s)
+        or (expected_memory_epoch_fp is not None and (len(expected_memory_epoch_fp) != 16 or expected_memory_epoch_fp == (b"\x00" * 16)))
+        or (expected_model_fp is not None and len(expected_model_fp) != 16)
+    ):
         cf = _build_conflict_frame(b"\x00" * 16, b"\x00" * 16, ts_now)
         return {
             "ok": False, "tier": "tier_b_full", "status_code": DKKV_ERR_INVALID_ARG,
             "status": DKKV_STATUS_NAMES[DKKV_ERR_INVALID_ARG], "elapsed_ms": 0.0,
             "frame_hex": cf.pack().hex(), "opinion": _frame_opinion_dict(cf),
+        }
+
+    native = get_native_core()
+    if native is not None:
+        exp_mfp = expected_model_fp if expected_model_fp is not None else (
+            model_fingerprint(expected_model_id) if expected_model_id else None
+        )
+        if exp_mfp == (b"\x00" * 16):
+            exp_mfp = None
+        st_before = None
+        try:
+            if kv_p.is_file():
+                st_before = kv_p.stat()
+        except OSError:
+            st_before = None
+        r = native.py_verify_kv_full(
+            str(kv_p),
+            str(sc_p),
+            expected_model_fp=exp_mfp,
+            expected_epoch_fp=expected_memory_epoch_fp,
+            expected_cvec_scale=float(expected_cvec_scale) if expected_cvec_scale >= 0.0 else None,
+            max_age_s=float(max_age_s) if max_age_s > 0.0 else None,
+            now_ms=ts_now,
+            secret_key=key_b if key_b else None,
+            num_threads=int(threads),
+        )
+        rc = int(r["status"])
+        frame = EpistemicFrameV2.unpack(r["frame64"])
+        if r["ok"] and st_before is not None:
+            try:
+                st_after = kv_p.stat()
+                if (st_before.st_ino, st_before.st_size, st_before.st_mtime_ns) != (
+                    st_after.st_ino,
+                    st_after.st_size,
+                    st_after.st_mtime_ns,
+                ):
+                    cf = _build_conflict_frame(frame.slot_fp, frame.merkle_root, ts_now)
+                    return {
+                        "ok": False,
+                        "tier": "tier_b_full",
+                        "backend": "rust_pyo3",
+                        "status_code": DKKV_ERR_CHUNK_TAMPER,
+                        "status": "kv_modified_during_check",
+                        "elapsed_ms": round(float(r["elapsed_ms"]), 3),
+                        "frame_hex": cf.pack().hex(),
+                        "opinion": _frame_opinion_dict(cf),
+                    }
+            except OSError:
+                cf = _build_conflict_frame(frame.slot_fp, frame.merkle_root, ts_now)
+                return {
+                    "ok": False,
+                    "tier": "tier_b_full",
+                    "backend": "rust_pyo3",
+                    "status_code": DKKV_ERR_IO_KV,
+                    "status": DKKV_STATUS_NAMES[DKKV_ERR_IO_KV],
+                    "elapsed_ms": round(float(r["elapsed_ms"]), 3),
+                    "frame_hex": cf.pack().hex(),
+                    "opinion": _frame_opinion_dict(cf),
+                }
+        return {
+            "ok": bool(r["ok"]),
+            "tier": "tier_b_full",
+            "backend": "rust_pyo3",
+            "status_code": rc,
+            "status": DKKV_STATUS_NAMES.get(rc, f"unknown_{rc}"),
+            "file_size": int(r["file_size"]),
+            "chunk_count": int(r["chunk_count"]),
+            "chunks_verified": int(r["chunks_verified"]),
+            "chunks_failed": int(r["chunks_failed"]),
+            "first_bad_chunk": int(r["first_bad_chunk"]),
+            "first_bad_offset": int(r["first_bad_offset"]),
+            "threads_used": int(r["threads_used"]),
+            "elapsed_ms": round(float(r["elapsed_ms"]), 3),
+            "throughput_gb_s": round(float(r["throughput_gb_s"]), 3),
+            "merkle_root_hex": bytes(r["merkle_root"]).hex(),
+            "frame_hex": frame.pack().hex(),
+            "opinion": _frame_opinion_dict(frame),
         }
 
     rc, meta, leaves = _load_and_validate_metadata(
@@ -974,6 +1183,7 @@ def verify_kv_full(
     return {
         "ok": True,
         "tier": "tier_b_full",
+        "backend": "pure_python",
         "status_code": DKKV_OK,
         "status": "ok",
         "file_size": fsize,

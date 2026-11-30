@@ -6,6 +6,27 @@
 
 *On bare-metal terminals, a dead key holds output until a verified state completes. In Deadkey, nothing commits until the receipt locks.*
 
+### New in `v2.1.0` — Optional Rust Native Core (`_deadkey_core`) & Standalone `deadkeyd` Daemon
+
+Deadkey remains **100% pure-Python stdlib (`dependencies = []`)** out of the box. When the optional Apache-2.0 Rust `PyO3`/`Maturin` `abi3-py310` wheel (`deadkey-core`, built from [`rust/`](rust/)) is installed alongside `deadkey`, hot paths automatically dispatch to compiled Rust with zero API changes (`DEADKEY_PURE_PYTHON=1` forces pure-Python fallback at any time):
+
+- **Accelerated paths:** `seal_kv_file`, `verify_kv_lazy`, `verify_kv_full` (`rayon` parallel BLAKE2s-128 + Merkle), `BitwiseHDCIndex.search` / `search_with_crosstalk` (runtime-dispatched AVX-512 `VPOPCNTDQ` / portable `u64` `POPCNT`), `ProvenanceLattice.root`, `fuse_frames_batch_v2` (contiguous `N × 64 B` `DK-v2` batch fusion), plus dual-knob `uncertainty_to_sampling_params(u)` mapping Subjective Logic uncertainty continuously to `(control_vector_scale, temperature)`.
+- **Standalone daemon (`rust/deadkeyd`):** Single-binary `tonic` gRPC (`Health`, `FuseFrames`, `WitnessCommit`, `VerifyKv`) + replay-safe `64 B / 512 B` UDP Quorum server (`~2.8–3.2 MB` release binary).
+- **Measured cross-OS parity & speed (`[measured]`, `0 MiB` GPU VRAM, `41/41` unit tests PASS in both Rust & `DEADKEY_PURE_PYTHON=1` modes):**
+  - **Windows 11 (`Ryzen 9 9950X3D`, `simd=avx512_vpopcntdq`):** `100k × 4,096b` HDC Top-5 + Crosstalk in **`1.13 ms` (`88.50M` vecs/s)**; real `1.60 GB` `DK-KV` Tier B 16T full audit in **`220.93 ms` (`7.24 GB/s`)**; `100k` 64B cryptographic fusions in **`10.50 ms` (`9.52M` frames/s, `32.9×` vs pure Python)**; local `deadkeyd` `512 B` UDP Quorum **`23.90 µs` p50**.
+  - **Ubuntu 26.04.1 LTS (`Kernel 7.0`, `Intel i9-13900HX`, `simd=x86_popcnt64`, `deadkey_core-0.1.0-cp310-abi3-manylinux_2_34_x86_64.whl`):** `256 MiB` `DK-KV` full audit **`31.47 ms` (`8.53 GB/s`)** / seal **`35.85 ms` (`7.49 GB/s`)**; `100k` 64B fusions **`13.43 ms` (`7.45M` frames/s)**; `100k` 4,096b HDC **`17.92 ms` (`5.58M` vecs/s)**.
+  - **Cross-OS LAN `deadkeyd` (`Windows 11 ↔ Ubuntu 26.04.1`, `1,000 × 512 B` = `8,000` frames, `0` drops):** **`117.7 µs` p50 RTT (`14.71 µs/frame`)**, `min 103.8 µs`, `p99 203.0 µs`, plus live cross-machine gRPC `WitnessCommit` (`COMMIT` + forged-root `CONFLICT_ESCALATE`) and `VerifyKv`.
+
+```bash
+# Build optional Rust _deadkey_core wheel locally (requires Rust + maturin)
+maturin build --manifest-path rust/deadkey-py/Cargo.toml --release --out rust/wheels
+pip install rust/wheels/deadkey_core-*.whl
+python -m deadkey.doctor  # reports: Rust _deadkey_core v0.1.0 active (simd=...)
+
+# Or force pure-Python fallback at any time
+DEADKEY_PURE_PYTHON=1 python -m deadkey.doctor
+```
+
 ### New in `v2.0.0` — Sealed KV (`DK-KV`): Tamper-Evident, Epoch-Bound Integrity for `llama.cpp` KV Slot Files
 
 **What `DK-KV` defends against (and what it does not):**

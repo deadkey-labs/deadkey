@@ -21,6 +21,7 @@ import time
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
+from ._native import get_native_core
 from .epistemic_algebra import (
     EpistemicOpinion,
     conflict_score,
@@ -85,6 +86,34 @@ def uncertainty_to_cvec_scale(
         return 0.0
     frac = (u - u0) / max(1e-6, 1.0 - u0)
     return round(max(0.0, min(float(s_max), float(s_max) * (frac ** max(0.25, float(gamma))))), 4)
+
+
+def uncertainty_to_sampling_params(
+    uncertainty: float,
+    *,
+    u_threshold: float = 0.25,
+    s_max: float = 2.4,
+    base_temperature: float = 0.7,
+    min_temperature: float = 0.0,
+) -> dict[str, float]:
+    """Dual-knob Non-Boolean Control Law: maps Subjective Logic `u` -> `(control_vector_scale, temperature)`.
+
+    - Grounded (`u <= u_threshold`): `control_vector_scale = 0.0`, `temperature = base_temperature`.
+    - Uncertain (`u > u_threshold`): smoothly cools `temperature` toward `min_temperature` while
+      ramping `control_vector_scale` up to `s_max` to enforce deterministic epistemic caution.
+    """
+    u = max(0.0, min(1.0, float(uncertainty)))
+    u0 = max(0.0, min(0.95, float(u_threshold)))
+    scale = uncertainty_to_cvec_scale(u, u_threshold=u0, s_max=s_max)
+    if u <= u0:
+        temp = float(base_temperature)
+    else:
+        frac = (u - u0) / max(1e-6, 1.0 - u0)
+        temp = float(base_temperature) - frac * (float(base_temperature) - float(min_temperature))
+    return {
+        "control_vector_scale": scale,
+        "temperature": round(max(float(min_temperature), min(float(base_temperature), temp)), 4),
+    }
 
 
 @dataclass(frozen=True)
@@ -220,6 +249,34 @@ def fuse_frames_v2(left: EpistemicFrameV2, right: EpistemicFrameV2, *, conflict_
     )
 
 
+def fuse_frames_batch_v2(
+    left_buf: bytes,
+    right_buf: bytes,
+    *,
+    conflict_threshold: float = 0.35,
+) -> bytes:
+    """Batch-fuse contiguous 64B `DK-v2` frame buffers (`N * 64` bytes -> `N * 64` bytes).
+
+    Automatically dispatches to the Rust `_deadkey_core` native kernel when installed
+    (releasing the GIL for multi-million frames/sec throughput) with bit-exact pure-Python fallback.
+    """
+    if len(left_buf) != len(right_buf) or (len(left_buf) % DK_V2_SIZE) != 0:
+        raise ValueError(
+            f"left_buf ({len(left_buf)}) and right_buf ({len(right_buf)}) must have equal length divisible by {DK_V2_SIZE}"
+        )
+    if not left_buf:
+        return b""
+    native = get_native_core()
+    if native is not None and abs(float(conflict_threshold) - 0.35) < 1e-6:
+        return bytes(native.py_fuse_batch_v2(left_buf, right_buf))
+    out = bytearray(len(left_buf))
+    for off in range(0, len(left_buf), DK_V2_SIZE):
+        lf = EpistemicFrameV2.unpack(left_buf[off : off + DK_V2_SIZE])
+        rf = EpistemicFrameV2.unpack(right_buf[off : off + DK_V2_SIZE])
+        out[off : off + DK_V2_SIZE] = fuse_frames_v2(lf, rf, conflict_threshold=conflict_threshold).pack()
+    return bytes(out)
+
+
 def decay_frame_v2(frame: EpistemicFrameV2, *, elapsed_seconds: float, half_life_seconds: float) -> EpistemicFrameV2:
     """Apply wall-clock Subjective Logic temporal decay directly to a 64-byte frame."""
     decayed = temporal_decay(frame.opinion, elapsed_seconds=elapsed_seconds, half_life_seconds=half_life_seconds)
@@ -259,6 +316,10 @@ class ProvenanceLattice:
     def root(self) -> bytes:
         if not self._leaves:
             return blake2s_128(b"DKEMPTY")
+        if len(self._leaves) >= 8:
+            native = get_native_core()
+            if native is not None:
+                return bytes(native.py_merkle_root(self._leaves))
         level = list(self._leaves)
         while len(level) > 1:
             nxt: list[bytes] = []

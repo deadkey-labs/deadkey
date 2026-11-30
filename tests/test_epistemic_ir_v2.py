@@ -16,6 +16,7 @@ from deadkey.epistemic_ir_v2 import (
     fuse_frames_v2,
     slot_fingerprint,
     uncertainty_to_cvec_scale,
+    uncertainty_to_sampling_params,
 )
 
 
@@ -104,6 +105,13 @@ class TestEpistemicIRv2(unittest.TestCase):
         s_hi = uncertainty_to_cvec_scale(1.0, u_threshold=0.25, s_max=2.4)
         self.assertAlmostEqual(s_mid, 1.2, places=3)
         self.assertAlmostEqual(s_hi, 2.4, places=3)
+
+        sp_lo = uncertainty_to_sampling_params(0.10, u_threshold=0.25, s_max=2.4, base_temperature=0.7)
+        sp_hi = uncertainty_to_sampling_params(1.0, u_threshold=0.25, s_max=2.4, base_temperature=0.7)
+        self.assertEqual(sp_lo["control_vector_scale"], 0.0)
+        self.assertAlmostEqual(sp_lo["temperature"], 0.7, places=4)
+        self.assertAlmostEqual(sp_hi["control_vector_scale"], 2.4, places=3)
+        self.assertAlmostEqual(sp_hi["temperature"], 0.0, places=4)
 
 
 if __name__ == "__main__":

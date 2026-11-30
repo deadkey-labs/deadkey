@@ -15,5 +15,7 @@ dist/
 build/
 *.egg-info/
 data/reproducibility_receipt.json
+rust/target/
+rust/wheels/
 .DS_Store
 Thumbs.db

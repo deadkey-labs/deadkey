@@ -106,12 +106,24 @@ def _check_profile() -> dict[str, Any]:
     return {"ok": False, "detail": "No model profile JSON found in profiles/"}
 
 
+def _check_native_core() -> dict[str, Any]:
+    from ._native import native_backend_info
+
+    info = native_backend_info()
+    if info["available"]:
+        detail = f"Rust _deadkey_core v{info['version']} active (simd={info['simd_caps']})"
+    else:
+        detail = "Pure-Python stdlib fallback active (0 external deps; install deadkey-core wheel for Rust AVX-512/rayon speed)"
+    return {"ok": True, **info, "detail": detail}
+
+
 def run_doctor() -> dict[str, Any]:
     checks = {
         "python": {
             "ok": sys.version_info >= (3, 10),
             "detail": f"Python {platform.python_version()} ({platform.system()} {platform.machine()})",
         },
+        "native_core": _check_native_core(),
         "sqlite_fts5": _check_sqlite_fts5(),
         "gpu": _check_gpu(),
         "llama_server": _find_llama_server(),

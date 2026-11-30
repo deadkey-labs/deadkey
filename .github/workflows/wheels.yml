@@ -1,0 +1,138 @@
+name: Rust Native Wheels & deadkeyd
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "rust/**"
+      - "deadkey/_native.py"
+      - "deadkey/epistemic_ir_v2.py"
+      - "deadkey/hdc_index.py"
+      - "deadkey/sealed_kv.py"
+      - "tests/test_native_fastpath.py"
+      - ".github/workflows/wheels.yml"
+  pull_request:
+    paths:
+      - "rust/**"
+      - "deadkey/_native.py"
+      - "deadkey/epistemic_ir_v2.py"
+      - "deadkey/hdc_index.py"
+      - "deadkey/sealed_kv.py"
+      - "tests/test_native_fastpath.py"
+      - ".github/workflows/wheels.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-core-tests:
+    name: Cargo Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run deadkey-core release tests
+        run: cargo test --manifest-path rust/Cargo.toml -p deadkey-core --release
+
+  build-wheels:
+    name: Maturin abi3 Wheel (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64
+            manylinux: auto
+          - name: windows-x64
+            os: windows-latest
+            target: x64
+            manylinux: ""
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64
+            manylinux: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build abi3-py310 wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          args: --release -m rust/deadkey-py/Cargo.toml --out dist_wheels
+          manylinux: ${{ matrix.manylinux }}
+      - name: Install wheel and verify Rust + pure-Python parity
+        shell: bash
+        run: |
+          python -m pip install --force-reinstall --no-deps dist_wheels/deadkey_core-*.whl
+          python -m deadkey.doctor
+          python -c "import deadkey; info = deadkey.native_backend_info(); assert info['available'] and info['backend'] == 'rust_pyo3', info; print(info)"
+          python -m unittest discover -s tests -v
+          DEADKEY_PURE_PYTHON=1 python -m unittest discover -s tests -v
+      - name: Upload wheel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deadkey-core-wheel-${{ matrix.name }}
+          path: dist_wheels/deadkey_core-*.whl
+
+  build-deadkeyd:
+    name: Build deadkeyd (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            bin: deadkeyd
+          - name: windows-x64
+            os: windows-latest
+            bin: deadkeyd.exe
+          - name: macos-arm64
+            os: macos-latest
+            bin: deadkeyd
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build deadkeyd release binary
+        run: cargo build --manifest-path rust/Cargo.toml -p deadkeyd --release --bin deadkeyd
+      - name: Stage artifact
+        shell: bash
+        run: |
+          mkdir -p dist_bin
+          cp "rust/target/release/${{ matrix.bin }}" "dist_bin/deadkeyd-${{ matrix.name }}${EXT:-}"
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            mv "dist_bin/deadkeyd-${{ matrix.name }}" "dist_bin/deadkeyd-${{ matrix.name }}.exe"
+          fi
+      - name: Upload deadkeyd binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: deadkeyd-${{ matrix.name }}
+          path: dist_bin/*
+
+  attach-release-assets:
+    name: Attach wheels & deadkeyd to GitHub Release
+    if: github.event_name == 'release' && github.event.action == 'published'
+    needs: [rust-core-tests, build-wheels, build-deadkeyd]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Upload artifacts to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" release-assets/* --clobber

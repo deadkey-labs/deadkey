@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package deadkey.v2;
+
+service EpistemicDaemon {
+  rpc Health(HealthRequest) returns (HealthResponse);
+  rpc FuseFrames(FuseFramesRequest) returns (FuseFramesResponse);
+  rpc WitnessCommit(WitnessRequest) returns (WitnessResponse);
+  rpc VerifyKv(VerifyKvRequest) returns (VerifyKvResponse);
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  bool ok = 1;
+  string version = 2;
+  string simd_caps = 3;
+  uint64 udp_packets_rx = 4;
+  uint64 udp_dedup_dropped = 5;
+  uint64 witness_entries = 6;
+}
+
+message FuseFramesRequest {
+  bytes left_frame64 = 1;
+  bytes right_frame64 = 2;
+  float rho = 3; // 0.0 = cumulative, 0.35 = correlated quorum, 1.0 = averaging
+}
+
+message FuseFramesResponse {
+  bytes fused_frame64 = 1;
+  float belief = 2;
+  float disbelief = 3;
+  float uncertainty = 4;
+  bool conflict = 5;
+}
+
+message WitnessRequest {
+  bytes frame64 = 1;
+}
+
+message WitnessResponse {
+  bool accepted = 1;
+  bool conflict_detected = 2;
+  string decision = 3;
+  bytes expected_merkle_root = 4;
+  bytes observed_merkle_root = 5;
+}
+
+message VerifyKvRequest {
+  string kv_path = 1;
+  string sidecar_path = 2;
+  bool full_audit = 3;
+  uint32 spot_chunks = 4;
+  bytes expected_model_fp = 5;
+  bytes expected_epoch_fp = 6;
+  bytes secret_key = 7;
+}
+
+message VerifyKvResponse {
+  int32 status = 1;
+  bool ok = 2;
+  uint32 chunk_count = 3;
+  uint32 chunks_verified = 4;
+  int32 first_bad_chunk = 5;
+  double elapsed_ms = 6;
+  double throughput_gb_s = 7;
+  bytes merkle_root = 8;
+  bytes frame64 = 9;
+}
