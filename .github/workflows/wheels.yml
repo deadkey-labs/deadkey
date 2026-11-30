@@ -23,6 +23,12 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing release tag (e.g. v2.1.0) to check out and attach built assets to"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -33,10 +39,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag || '' }}
       - uses: dtolnay/rust-toolchain@stable
       - name: Run deadkey-core release tests
         run: cargo test --manifest-path rust/Cargo.toml -p deadkey-core --release
@@ -55,13 +63,11 @@ jobs:
             os: windows-latest
             target: x64
             manylinux: ""
-          - name: macos-arm64
-            os: macos-latest
-            target: aarch64
-            manylinux: ""
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag || '' }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -82,7 +88,7 @@ jobs:
       - name: Upload wheel artifact
         uses: actions/upload-artifact@v4
         with:
-          name: deadkey-core-wheel-${{ matrix.name }}
+          name: release-core-wheel-${{ matrix.name }}
           path: dist_wheels/deadkey_core-*.whl
 
   build-deadkeyd:
@@ -94,15 +100,16 @@ jobs:
           - name: linux-x86_64
             os: ubuntu-latest
             bin: deadkeyd
+            out: deadkeyd-linux-x86_64
           - name: windows-x64
             os: windows-latest
             bin: deadkeyd.exe
-          - name: macos-arm64
-            os: macos-latest
-            bin: deadkeyd
+            out: deadkeyd-windows-x64.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag || '' }}
       - uses: dtolnay/rust-toolchain@stable
       - name: Build deadkeyd release binary
         run: cargo build --manifest-path rust/Cargo.toml -p deadkeyd --release --bin deadkeyd
@@ -110,19 +117,16 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist_bin
-          cp "rust/target/release/${{ matrix.bin }}" "dist_bin/deadkeyd-${{ matrix.name }}${EXT:-}"
-          if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            mv "dist_bin/deadkeyd-${{ matrix.name }}" "dist_bin/deadkeyd-${{ matrix.name }}.exe"
-          fi
+          cp "rust/target/release/${{ matrix.bin }}" "dist_bin/${{ matrix.out }}"
       - name: Upload deadkeyd binary
         uses: actions/upload-artifact@v4
         with:
-          name: deadkeyd-${{ matrix.name }}
+          name: release-core-deadkeyd-${{ matrix.name }}
           path: dist_bin/*
 
-  attach-release-assets:
-    name: Attach wheels & deadkeyd to GitHub Release
-    if: github.event_name == 'release' && github.event.action == 'published'
+  attach-release-core:
+    name: Attach Linux & Windows Assets to GitHub Release
+    if: (github.event_name == 'release' && github.event.action == 'published') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     needs: [rust-core-tests, build-wheels, build-deadkeyd]
     runs-on: ubuntu-latest
     permissions:
@@ -130,9 +134,84 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: release-core-*
           path: release-assets
           merge-multiple: true
-      - name: Upload artifacts to release
+      - name: Upload Linux & Windows artifacts to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.release.tag_name }}" release-assets/* --clobber
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release_tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          ls -la release-assets/
+          gh release upload "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+
+  # Separate single-runner macOS lane: cuts macos-arm64 runner demand 3x and
+  # never blocks Linux/Windows release assets when GitHub's macOS pool queues.
+  build-macos:
+    name: macOS arm64 (Cargo Test + Maturin Wheel + deadkeyd)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag || '' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run deadkey-core release tests
+        run: cargo test --manifest-path rust/Cargo.toml -p deadkey-core --release
+      - name: Build abi3-py310 wheel (macos-arm64)
+        uses: PyO3/maturin-action@v1
+        with:
+          target: aarch64
+          args: --release -m rust/deadkey-py/Cargo.toml --out dist_wheels
+      - name: Install wheel and verify Rust + pure-Python parity
+        shell: bash
+        run: |
+          python -m pip install --force-reinstall --no-deps dist_wheels/deadkey_core-*.whl
+          python -m deadkey.doctor
+          python -c "import deadkey; info = deadkey.native_backend_info(); assert info['available'] and info['backend'] == 'rust_pyo3', info; print(info)"
+          python -m unittest discover -s tests -v
+          DEADKEY_PURE_PYTHON=1 python -m unittest discover -s tests -v
+      - name: Build deadkeyd release binary (macos-arm64)
+        run: cargo build --manifest-path rust/Cargo.toml -p deadkeyd --release --bin deadkeyd
+      - name: Stage flat macOS release artifacts
+        shell: bash
+        run: |
+          mkdir -p dist_macos
+          cp dist_wheels/deadkey_core-*.whl dist_macos/
+          cp rust/target/release/deadkeyd dist_macos/deadkeyd-macos-arm64
+          ls -la dist_macos/
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-assets
+          path: dist_macos/*
+
+  attach-release-macos:
+    name: Attach macOS arm64 Assets to GitHub Release
+    if: (github.event_name == 'release' && github.event.action == 'published') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    needs: [build-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-macos-assets
+          path: release-assets
+      - name: Upload macOS artifacts to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release_tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          ls -la release-assets/
+          gh release upload "$RELEASE_TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
