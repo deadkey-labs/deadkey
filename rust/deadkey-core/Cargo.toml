@@ -7,4 +7,5 @@ description = "Silicon-native 64B DK-v2 Subjective Logic IR, 4096-bit AVX-512 HD
 
 [dependencies]
 blake2 = "0.10"
+ed25519-dalek = { version = "2", default-features = false, features = ["fast"] }
 rayon = "1.10"

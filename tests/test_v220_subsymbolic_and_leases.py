@@ -14,7 +14,8 @@ from deadkey import (
 
 
 def test_version_220() -> None:
-    assert __version__ == "2.2.0"
+    parts = tuple(int(x) for x in __version__.split(".")[:3])
+    assert parts >= (2, 2, 0), __version__
 
 
 def test_subsymbolic_verifier_catches_injection_and_arithmetic() -> None:

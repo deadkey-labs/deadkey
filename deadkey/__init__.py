@@ -50,6 +50,19 @@ from .epistemic_quorum import (
     correlated_fuse,
     fuse_quorum_frames,
 )
+from .commit_ledger import (
+    CommitLedger,
+    Ed25519Keypair,
+    LedgerAuditResult,
+    compute_key_id,
+    create_detached_receipt,
+    ed25519_backend,
+    ed25519_public_key,
+    ed25519_sign,
+    ed25519_verify,
+    ed25519_verify_batch,
+    verify_detached_receipt,
+)
 from .dynamic_steering import DualGpuDynamicSteerer, SteeringDecision, witness_frames_udp
 from .hdc_index import BitwiseHDCIndex, encode_text_hv, hamming_similarity
 from .lab_leases import LabLeaseLedger
@@ -69,8 +82,15 @@ from .sealed_kv import (
 from .semantic_critic import SemanticEpistemicCritic
 from .subsymbolic_verifier import VerificationResult, verify_messages
 from .tool_router import TurnLane
+from .vllm_sglang_kv import (
+    DynamoVllmKvGuard,
+    EngineFlushResult,
+    KvGuardAuditReport,
+    discover_kv_shards,
+    flush_engine_prefix_cache,
+)
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
 
 EXPERIMENTAL_EXPORTS = (
     "QuorumSession",
@@ -85,14 +105,20 @@ __all__ = [
     "__version__",
     "EXPERIMENTAL_EXPORTS",
     "BitwiseHDCIndex",
+    "CommitLedger",
     "ConformalEpistemicCalibrator",
     "DualGpuDynamicSteerer",
+    "DynamoVllmKvGuard",
+    "Ed25519Keypair",
+    "EngineFlushResult",
     "EpistemicCommitGate",
     "EpistemicFrameV2",
     "EpistemicOpinion",
     "EvidenceReceipt",
+    "KvGuardAuditReport",
     "LabLeaseLedger",
     "LatchEvaluation",
+    "LedgerAuditResult",
     "MemoryStore",
     "ProvenanceLattice",
     "QuorumSession",
@@ -104,12 +130,21 @@ __all__ = [
     "averaging_fuse",
     "build_frame_v2",
     "compile_repo",
+    "compute_key_id",
     "compute_witness_pin_mac",
     "conflict_score",
     "correlated_fuse",
+    "create_detached_receipt",
     "cumulative_fuse",
+    "discover_kv_shards",
+    "ed25519_backend",
+    "ed25519_public_key",
+    "ed25519_sign",
+    "ed25519_verify",
+    "ed25519_verify_batch",
     "encode_text_hv",
     "evaluate_commit",
+    "flush_engine_prefix_cache",
     "fuse_frames_batch_v2",
     "fuse_frames_v2",
     "fuse_many",
@@ -130,6 +165,7 @@ __all__ = [
     "trust_discount",
     "uncertainty_to_cvec_scale",
     "uncertainty_to_sampling_params",
+    "verify_detached_receipt",
     "verify_kv_full",
     "verify_kv_lazy",
     "verify_messages",

@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from .commit_ledger import CommitLedger, Ed25519Keypair
 from .epistemic_algebra import EpistemicOpinion, evaluate_commit
 from .epistemic_gate import EpistemicCommitGate
 from .memory_store import MemoryStore
@@ -86,6 +87,8 @@ class EpistemicProxyRuntime:
         recall_k: int = 3,
         semantic_critic: bool = False,
         critic_url: str | None = None,
+        audit_ledger_path: Path | None = None,
+        audit_key_path: Path | None = None,
     ):
         self.provider, self.upstream_url, self.api_key_env = resolve_provider_config(
             provider=provider,
@@ -101,6 +104,16 @@ class EpistemicProxyRuntime:
             if semantic_critic
             else None
         )
+        self.audit_ledger: CommitLedger | None = CommitLedger(audit_ledger_path) if audit_ledger_path else None
+        self.audit_keypair: Ed25519Keypair | None = None
+        if self.audit_ledger is not None:
+            if audit_key_path and Path(audit_key_path).is_file():
+                self.audit_keypair = Ed25519Keypair.load_private(audit_key_path)
+            else:
+                self.audit_keypair = Ed25519Keypair.generate()
+                if audit_key_path:
+                    self.audit_keypair.save_private(audit_key_path)
+                    self.audit_keypair.save_public(str(audit_key_path).replace(".key.json", ".pub.json"))
 
     def close(self) -> None:
         self.store.close()
@@ -221,6 +234,30 @@ class EpistemicProxyRuntime:
                         "elapsed_ms": cv.elapsed_ms,
                     },
                 }
+                if self.audit_ledger is not None and self.audit_keypair is not None:
+                    led_entry = self.audit_ledger.append(
+                        self.audit_keypair,
+                        action="proxy_chat_audit",
+                        target=str(fwd.get("model") or self.provider),
+                        decision="COMMIT" if verdict.passed else "REFUSE",
+                        opinion={
+                            "b": round(gate_op.belief, 4),
+                            "d": round(gate_op.disbelief, 4),
+                            "u": round(gate_op.uncertainty, 4),
+                            "a": round(gate_op.base_rate, 4),
+                        },
+                        metadata={
+                            "provider": self.provider,
+                            "lane": lane.value,
+                            "violations": verdict.violations,
+                            "recalled_ids": [h.id for h in hits],
+                        },
+                    )
+                    data["x_epistemic_audit"]["ed25519_ledger"] = {
+                        "seq": led_entry["seq"],
+                        "entry_hash": led_entry["entry_hash"],
+                        "key_id": led_entry["key_id"],
+                    }
         return status, data
 
 
@@ -288,6 +325,8 @@ def create_proxy_server(rt: EpistemicProxyRuntime, host: str = "127.0.0.1", port
                     x_hdrs["X-Deadkey-Gate-Passed"] = str(bool(audit["passed"])).lower()
                 if audit.get("opinion_wire_hex"):
                     x_hdrs["X-Deadkey-Wire-Hex"] = str(audit["opinion_wire_hex"])
+                if isinstance(audit.get("ed25519_ledger"), dict) and audit["ed25519_ledger"].get("entry_hash"):
+                    x_hdrs["X-Deadkey-Audit-Hash"] = str(audit["ed25519_ledger"]["entry_hash"])
                 self._send_json(data, status, extra_headers=x_hdrs)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, 502)
@@ -318,6 +357,8 @@ def main() -> int:
     ap.add_argument("--db", default="./cartridges/default/data/memory.db")
     ap.add_argument("--semantic-critic", action="store_true", help="Enable Tier 2 local Semantic Epistemic Critic")
     ap.add_argument("--critic-url", default=None, help="Optional separate OpenAI-compatible URL for Tier 2 critic")
+    ap.add_argument("--audit-ledger", default=None, help="Optional .jsonl path to append Ed25519-signed commit audit entries")
+    ap.add_argument("--audit-key", default=None, help="Optional Ed25519 private key (.key.json) for signing audit entries")
     args = ap.parse_args()
 
     _prov, _up, eff_env = resolve_provider_config(
@@ -341,6 +382,8 @@ def main() -> int:
         default_model=args.default_model,
         semantic_critic=bool(args.semantic_critic),
         critic_url=args.critic_url,
+        audit_ledger_path=Path(args.audit_ledger) if args.audit_ledger else None,
+        audit_key_path=Path(args.audit_key) if args.audit_key else None,
     )
     srv = create_proxy_server(rt, host=args.host, port=args.port)
     print(

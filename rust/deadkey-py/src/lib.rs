@@ -1,10 +1,11 @@
 //! PyO3 native Python extension `_deadkey_core` wrapping `deadkey-core`.
 
 use deadkey_core::{
-    blake2s_128, blake2s_128_keyed, correlated_fuse_frames_v2, fuse_batch_v2, fuse_frames_v2,
-    hdc_sim_4096, hdc_topk_with_crosstalk_4096, merkle_root, native_simd_caps, seal_kv_file,
-    slot_fingerprint, uncertainty_to_cvec_scale, verify_kv_full, verify_kv_lazy, DKFrameV2,
-    DKKVResult, EpistemicOpinion,
+    blake2s_128, blake2s_128_keyed, correlated_fuse_frames_v2, ed25519_public_key, ed25519_sign,
+    ed25519_verify, ed25519_verify_batch, fuse_batch_v2, fuse_frames_v2, hdc_sim_4096,
+    hdc_topk_with_crosstalk_4096, merkle_root, native_simd_caps, seal_kv_file, slot_fingerprint,
+    uncertainty_to_cvec_scale, verify_kv_full, verify_kv_lazy, DKFrameV2, DKKVResult,
+    EpistemicOpinion, ED25519_SEED_BYTES,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -329,6 +330,49 @@ fn py_verify_kv_full<'py>(
     kv_result_to_pydict(py, &res)
 }
 
+#[pyfunction]
+fn py_ed25519_public_key<'py>(py: Python<'py>, seed: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
+    if seed.len() != ED25519_SEED_BYTES {
+        return Err(PyValueError::new_err(format!(
+            "seed must be exactly 32 bytes, got {}",
+            seed.len()
+        )));
+    }
+    let mut arr = [0u8; ED25519_SEED_BYTES];
+    arr.copy_from_slice(seed);
+    Ok(PyBytes::new(py, &ed25519_public_key(&arr)))
+}
+
+#[pyfunction]
+fn py_ed25519_sign<'py>(
+    py: Python<'py>,
+    seed: &[u8],
+    message: &[u8],
+) -> PyResult<Bound<'py, PyBytes>> {
+    if seed.len() != ED25519_SEED_BYTES {
+        return Err(PyValueError::new_err(format!(
+            "seed must be exactly 32 bytes, got {}",
+            seed.len()
+        )));
+    }
+    let mut arr = [0u8; ED25519_SEED_BYTES];
+    arr.copy_from_slice(seed);
+    Ok(PyBytes::new(py, &ed25519_sign(&arr, message)))
+}
+
+#[pyfunction]
+fn py_ed25519_verify(public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
+    ed25519_verify(public_key, message, signature)
+}
+
+#[pyfunction]
+fn py_ed25519_verify_batch(
+    py: Python<'_>,
+    items: Vec<(Vec<u8>, Vec<u8>, Vec<u8>)>,
+) -> Vec<bool> {
+    py.detach(move || ed25519_verify_batch(&items))
+}
+
 #[pymodule]
 fn _deadkey_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
@@ -347,5 +391,9 @@ fn _deadkey_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(py_seal_kv_file, m)?)?;
     m.add_function(wrap_pyfunction!(py_verify_kv_lazy, m)?)?;
     m.add_function(wrap_pyfunction!(py_verify_kv_full, m)?)?;
+    m.add_function(wrap_pyfunction!(py_ed25519_public_key, m)?)?;
+    m.add_function(wrap_pyfunction!(py_ed25519_sign, m)?)?;
+    m.add_function(wrap_pyfunction!(py_ed25519_verify, m)?)?;
+    m.add_function(wrap_pyfunction!(py_ed25519_verify_batch, m)?)?;
     Ok(())
 }

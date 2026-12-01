@@ -108,13 +108,15 @@ def _check_profile() -> dict[str, Any]:
 
 def _check_native_core() -> dict[str, Any]:
     from ._native import native_backend_info
+    from .commit_ledger import ed25519_backend
 
     info = native_backend_info()
+    ed_backend = ed25519_backend()
     if info["available"]:
-        detail = f"Rust _deadkey_core v{info['version']} active (simd={info['simd_caps']})"
+        detail = f"Rust _deadkey_core v{info['version']} active (simd={info['simd_caps']}, ed25519={ed_backend})"
     else:
-        detail = "Pure-Python stdlib fallback active (0 external deps; install deadkey-core wheel for Rust AVX-512/rayon speed)"
-    return {"ok": True, **info, "detail": detail}
+        detail = f"Pure-Python stdlib fallback active (0 external deps, ed25519={ed_backend}; install deadkey-core wheel for Rust AVX-512/rayon/Ed25519 speed)"
+    return {"ok": True, **info, "ed25519_backend": ed_backend, "detail": detail}
 
 
 def run_doctor() -> dict[str, Any]:

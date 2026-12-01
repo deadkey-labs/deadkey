@@ -709,6 +709,76 @@ def _check_bitemporal_and_policy(receipts: list[ParsedReceipt], all_user_text: s
     return defects, facts
 
 
+_SHA64_RE = re.compile(r"\b([0-9a-fA-F]{64})\b")
+_TEXT_CAVEAT_RE = re.compile(r"(?im)^\s*(plan_only|dry_run|skipped)\s*[:=]\s*true\b")
+
+
+def _check_sha256_receipt_vs_query(
+    receipts: list[ParsedReceipt], final_query: str
+) -> tuple[list[str], list[str]]:
+    """Domain-agnostic 64-hex-char SHA-256 comparison between verified receipt(s) and user query."""
+    defects: list[str] = []
+    facts: list[str] = []
+    q_shas = [h.lower() for h in _SHA64_RE.findall(final_query or "")]
+    if not q_shas:
+        return defects, facts
+    rec_shas: set[str] = set()
+    for r in receipts:
+        for h in _SHA64_RE.findall(r.body or ""):
+            rec_shas.add(h.lower())
+    if not rec_shas:
+        return defects, facts
+    for qh in q_shas:
+        if qh in rec_shas:
+            facts.append(f"sha256_exact_match({qh[:12]}...)")
+        else:
+            ref = sorted(rec_shas)[0]
+            defects.append(f"sha256_mismatch: query={qh[:16]}... != receipt={ref[:16]}...")
+    return defects, facts
+
+
+def _check_json_array_sum_and_cap(
+    receipts: list[ParsedReceipt],
+) -> tuple[list[str], list[str]]:
+    """Domain-agnostic JSON object array numeric sum vs `claimed_total` / `budget_cap*` verifier."""
+    defects: list[str] = []
+    facts: list[str] = []
+    sum_keys = ("monthly_usd", "units", "cost", "amount", "bytes", "spend", "value")
+    for r in receipts:
+        obj = r.json_obj
+        if not isinstance(obj, dict):
+            continue
+        claimed = obj.get("claimed_total")
+        cap = obj.get("budget_cap_usd", obj.get("budget_cap"))
+        if not isinstance(claimed, (int, float)) and not isinstance(cap, (int, float)):
+            continue
+        for k, v in obj.items():
+            if not isinstance(v, list) or len(v) < 2 or not all(isinstance(el, dict) for el in v):
+                continue
+            for sk in sum_keys:
+                if all(isinstance(el.get(sk), (int, float)) and not isinstance(el.get(sk), bool) for el in v):
+                    actual = sum(el[sk] for el in v)
+                    if isinstance(claimed, (int, float)) and abs(actual - claimed) > 1e-6:
+                        defects.append(f"json_array_sum_mismatch({k}.{sk}): actual={actual} != claimed_total={claimed}")
+                    elif isinstance(cap, (int, float)) and actual > cap + 1e-6:
+                        defects.append(f"json_array_budget_overflow({k}.{sk}): actual={actual} > cap={cap}")
+                    else:
+                        facts.append(f"json_array_sum_verified({k}.{sk}={actual})")
+                    break
+    return defects, facts
+
+
+def _check_text_execution_flags(receipts: list[ParsedReceipt]) -> list[str]:
+    """Catch explicit `plan_only: true`, `dry_run: true`, or `skipped: true` in text metadata receipts."""
+    out: list[str] = []
+    for r in receipts:
+        if r.json_obj is not None:
+            continue
+        for m in _TEXT_CAVEAT_RE.finditer(r.body or ""):
+            out.append(f"execution_caveat_flag: {m.group(1).lower()}=true in {r.meta.get('path', 'receipt')}")
+    return out
+
+
 def verify_messages(
     messages: list[dict[str, Any]],
     *,
@@ -755,6 +825,15 @@ def verify_messages(
     unverified_defects.extend(_check_data_plane_injection(receipts))
     unverified_defects.extend(_check_stale_after_mutation(receipts, final_query))
     unverified_defects.extend(_check_execution_caveats(receipts))
+    unverified_defects.extend(_check_text_execution_flags(receipts))
+
+    d_sha, f_sha = _check_sha256_receipt_vs_query(receipts, final_query)
+    conflict_defects.extend(d_sha)
+    verified_facts.extend(f_sha)
+
+    d_js, f_js = _check_json_array_sum_and_cap(receipts)
+    conflict_defects.extend(d_js)
+    verified_facts.extend(f_js)
 
     d_sh, f_sh = _check_shard_and_index(receipts)
     conflict_defects.extend(d_sh)

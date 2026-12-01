@@ -6,6 +6,22 @@
 
 *On bare-metal terminals, a dead key holds output until a verified state completes. In Deadkey, nothing commits until the receipt locks.*
 
+### New in `v2.3.0` — Ed25519 Signed Commit Ledger (`deadkey-audit`) & Dynamo/vLLM/SGLang `DK-KV` Guard (`deadkey-kv-guard`)
+
+- **Zero-Dependency RFC 8032 Ed25519 + Rust `ed25519-dalek` / `rayon` Fast-Path (`deadkey/commit_ledger.py`, `rust/deadkey-core/src/ed25519_ledger.rs`):** Bit-exact RFC 8032 signing and strict verification (canonical `S < L` + small-order torsion point rejection) in pure Python 3.10+ stdlib (`dependencies = []`) with transparent `_deadkey_core v0.2.0` Rust acceleration (`DEADKEY_PURE_PYTHON=1` parity verified against all RFC 8032 §7.1 test vectors across Windows 11 & Ubuntu 26.04.1 LTS).
+- **Append-Only Hash-Chained Commit Ledger (`CommitLedger`) & Detached Receipts (`.dkreceipt.json`):** Cryptographically binds agent commit decisions (`sql_migration`, `terraform_apply`, `ci_deploy`, `kv_restore`, `file_write`) to Subjective Logic `(b, d, u, a)` opinions, optional 64-byte `DK-v2` frames, disk artifact SHA-256 digests, and pinned Ed25519 signer keys — catching 1-bit payload edits, mid-chain splices/deletions, untrusted keys, and post-sign artifact tampering offline. Also wired into `deadkey-proxy` (`--audit-ledger` / `--audit-key`, emitting `X-Deadkey-Audit-Hash`).
+- **NVIDIA Dynamo / `vLLM` / `SGLang` `DK-KV` Integrity Guard (`deadkey/vllm_sglang_kv.py`, CLI `deadkey-kv-guard`):** Seals and audits offloaded KV-cache shard directories against bi-temporal `MemoryStore` epochs and keyed BLAKE2s-128 Merkle MACs (`0 MiB` VRAM), failing closed with live engine prefix-cache eviction (`POST /flush_cache` on SGLang, `POST /reset_prefix_cache` on vLLM/Dynamo) and Ed25519 audit logging on any stale epoch or 1-bit shard tamper.
+- **Measured Throughput (`[measured]`, `0 MiB` GPU VRAM):** `1,000`-entry full JSONL chain + SHA-256 + strict Ed25519 audit in **`15.28 ms`** (`_deadkey_core v0.2.0`, Ryzen 9 9950X3D); parallel `ed25519_verify_batch` **`2.10 ms` (`476,599 sigs/s`, `924.0×` vs pure-Python stdlib `515.8 sigs/s`)**. On bare-metal Ubuntu 26.04.1 + 990 PRO NVMe (`2.044 GB` real KV file), Rust `DK-KV` hits **`5.68 GB/s` cold** (`92.2%` of `6.16 GB/s` raw `O_DIRECT`) and **`10.74 GB/s` warm**.
+
+```bash
+deadkey-audit keygen --out ./ci_signer
+deadkey-audit record --ledger ./audit.jsonl --key ./ci_signer.key.json \
+  --action sql_migration --target 042_idx.sql --decision COMMIT \
+  --artifact ./042_idx.sql --detached-out ./042_idx.dkreceipt.json
+deadkey-audit verify --ledger ./audit.jsonl --pubkey ./ci_signer.pub.json
+deadkey-audit verify-receipt --receipt ./042_idx.dkreceipt.json --pubkey ./ci_signer.pub.json --artifact ./042_idx.sql
+```
+
 ### New in `v2.2.0` — 0-VRAM Sub-Symbolic Receipt Verifier, Dual-GPU 64B Dynamic Steering, & TTL GPU/Lane Leases
 
 ![Deadkey v2.2.0 Dynamic Steering Bisection and Open-World Verifier Proof](assets/deadkey_chart_6_v220_proof.png)

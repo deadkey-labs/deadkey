@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deadkey"
-version = "2.2.0"
-description = "Receipt-Bound Inference & Sealed KV — zero-dependency bi-temporal SQLite world-model, 0-VRAM sub-symbolic receipt verifier, TTL GPU/lane leases, dual-GPU 64B DK-v2 dynamic steering, Merkle-checked epoch-bound llama.cpp KV integrity (DK-KV), 4,096-bit HDC, optional Rust PyO3 native acceleration, 0.01ms commit gate, 11-tool MCP, NIM/TRT-LLM proxy, and NeMo Relay worker."
+version = "2.3.0"
+description = "Receipt-Bound Inference, Sealed KV & Ed25519 Commit Ledger — zero-dependency bi-temporal SQLite world-model, RFC 8032 Ed25519 hash-chained commit ledger & detached receipt CLI (deadkey-audit), 0-VRAM sub-symbolic receipt verifier, TTL GPU/lane leases, dual-GPU 64B DK-v2 dynamic steering, Merkle-checked epoch-bound llama.cpp KV integrity (DK-KV), 4,096-bit HDC, optional Rust PyO3 native acceleration, 0.01ms commit gate, 11-tool MCP, NIM/TRT-LLM proxy, and NeMo Relay worker."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
@@ -13,7 +13,7 @@ dependencies = []
 
 [project.optional-dependencies]
 nemo-relay = ["nemo-relay-plugin>=0.11.0"]
-native = ["deadkey-core>=0.1.0"]
+native = ["deadkey-core>=0.2.0"]
 
 [project.urls]
 Homepage = "https://deadkey.dev"
@@ -21,10 +21,12 @@ Repository = "https://github.com/deadkey-labs/deadkey"
 Issues = "https://github.com/deadkey-labs/deadkey/issues"
 
 [project.scripts]
+deadkey-audit = "deadkey.commit_ledger:main"
 deadkey-compile = "deadkey.repo_compiler:main"
 deadkey-doctor = "deadkey.doctor:main"
 deadkey-init = "deadkey.init_cli:main"
 deadkey-kv = "deadkey.sealed_kv:main"
+deadkey-kv-guard = "deadkey.vllm_sglang_kv:main"
 deadkey-mcp = "deadkey.mcp_server:main"
 deadkey-proxy = "deadkey.epistemic_proxy:main"
 deadkey-relay-worker = "deadkey.nemo_relay_worker:main"

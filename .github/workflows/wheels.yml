@@ -6,19 +6,27 @@ on:
     paths:
       - "rust/**"
       - "deadkey/_native.py"
+      - "deadkey/commit_ledger.py"
       - "deadkey/epistemic_ir_v2.py"
       - "deadkey/hdc_index.py"
       - "deadkey/sealed_kv.py"
+      - "deadkey/vllm_sglang_kv.py"
+      - "tests/test_commit_ledger.py"
       - "tests/test_native_fastpath.py"
+      - "tests/test_vllm_sglang_kv.py"
       - ".github/workflows/wheels.yml"
   pull_request:
     paths:
       - "rust/**"
       - "deadkey/_native.py"
+      - "deadkey/commit_ledger.py"
       - "deadkey/epistemic_ir_v2.py"
       - "deadkey/hdc_index.py"
       - "deadkey/sealed_kv.py"
+      - "deadkey/vllm_sglang_kv.py"
+      - "tests/test_commit_ledger.py"
       - "tests/test_native_fastpath.py"
+      - "tests/test_vllm_sglang_kv.py"
       - ".github/workflows/wheels.yml"
   release:
     types: [published]

@@ -7,9 +7,15 @@
 //! - `DK-KV v1` 192-byte Sealed KV sidecar (`native/dk_kv.h`, `deadkey/sealed_kv.py`) with `rayon` multi-threaded
 //!   BLAKE2s-128 Merkle sealing, Tier A lazy spot-verification, and Tier B full audit.
 
+pub mod ed25519_ledger;
 pub mod frame;
 pub mod hdc;
 pub mod kv;
+
+pub use ed25519_ledger::{
+    ed25519_public_key, ed25519_sign, ed25519_verify, ed25519_verify_batch, ED25519_PUBKEY_BYTES,
+    ED25519_SEED_BYTES, ED25519_SIG_BYTES,
+};
 
 pub use frame::{
     blake2s_128, blake2s_128_keyed, correlated_fuse_frames_v2, fuse_batch_v2, fuse_frames_v2,
