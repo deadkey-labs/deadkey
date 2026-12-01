@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deadkey"
-version = "2.1.0"
-description = "Receipt-Bound Inference & Sealed KV — zero-dependency bi-temporal SQLite world-model, Merkle-checked epoch-bound llama.cpp KV integrity (DK-KV), 64B DK-v2 binary IR, 4,096-bit HDC, optional Rust PyO3 native acceleration, 0.01ms commit gate, 11-tool MCP, NIM/TRT-LLM proxy, and NeMo Relay worker."
+version = "2.2.0"
+description = "Receipt-Bound Inference & Sealed KV — zero-dependency bi-temporal SQLite world-model, 0-VRAM sub-symbolic receipt verifier, TTL GPU/lane leases, dual-GPU 64B DK-v2 dynamic steering, Merkle-checked epoch-bound llama.cpp KV integrity (DK-KV), 4,096-bit HDC, optional Rust PyO3 native acceleration, 0.01ms commit gate, 11-tool MCP, NIM/TRT-LLM proxy, and NeMo Relay worker."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}

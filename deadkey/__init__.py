@@ -50,7 +50,9 @@ from .epistemic_quorum import (
     correlated_fuse,
     fuse_quorum_frames,
 )
+from .dynamic_steering import DualGpuDynamicSteerer, SteeringDecision, witness_frames_udp
 from .hdc_index import BitwiseHDCIndex, encode_text_hv, hamming_similarity
+from .lab_leases import LabLeaseLedger
 from .memory_store import MemoryStore
 from .repo_compiler import compile_repo, query_repo_hybrid
 from .sealed_kv import (
@@ -65,9 +67,10 @@ from .sealed_kv import (
     verify_kv_lazy,
 )
 from .semantic_critic import SemanticEpistemicCritic
+from .subsymbolic_verifier import VerificationResult, verify_messages
 from .tool_router import TurnLane
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
 
 EXPERIMENTAL_EXPORTS = (
     "QuorumSession",
@@ -83,17 +86,21 @@ __all__ = [
     "EXPERIMENTAL_EXPORTS",
     "BitwiseHDCIndex",
     "ConformalEpistemicCalibrator",
+    "DualGpuDynamicSteerer",
     "EpistemicCommitGate",
     "EpistemicFrameV2",
     "EpistemicOpinion",
     "EvidenceReceipt",
+    "LabLeaseLedger",
     "LatchEvaluation",
     "MemoryStore",
     "ProvenanceLattice",
     "QuorumSession",
     "QuorumWitnessLedger",
     "SemanticEpistemicCritic",
+    "SteeringDecision",
     "TurnLane",
+    "VerificationResult",
     "averaging_fuse",
     "build_frame_v2",
     "compile_repo",
@@ -125,4 +132,6 @@ __all__ = [
     "uncertainty_to_sampling_params",
     "verify_kv_full",
     "verify_kv_lazy",
+    "verify_messages",
+    "witness_frames_udp",
 ]
