@@ -1,0 +1,235 @@
+{
+  "a7_corrected_sampling": {
+    "denominator_definition": "B = number of FAULTY restores (not total restores); individual unchecked hit has 0% guarantee.",
+    "monte_carlo_trials_per_cell": 5000,
+    "p_1_in_256_corrected": {
+      "B=1000_faulty_restores_pct": 98.0037,
+      "B=100_faulty_restores_pct": 32.3884,
+      "B=10_faulty_restores_pct": 3.8383,
+      "B=1_faulty_restore_pct": 0.3906,
+      "B_for_99p9pct_at_1_in_256": 1765
+    },
+    "recommended_sampling_table": [
+      {
+        "by_faulty_restore_count_B": {
+          "1": {
+            "analytical_pct": 0.1,
+            "monte_carlo_pct": 0.08
+          },
+          "10": {
+            "analytical_pct": 0.9955,
+            "monte_carlo_pct": 0.9
+          },
+          "100": {
+            "analytical_pct": 9.5208,
+            "monte_carlo_pct": 10.02
+          },
+          "1000": {
+            "analytical_pct": 63.2305,
+            "monte_carlo_pct": 62.6
+          }
+        },
+        "cold_recompute_rate_pct": 0.1,
+        "faulty_restores_for_99p9pct_conf": 6905,
+        "faulty_restores_for_99pct_conf": 4603
+      },
+      {
+        "by_faulty_restore_count_B": {
+          "1": {
+            "analytical_pct": 0.5,
+            "monte_carlo_pct": 0.5
+          },
+          "10": {
+            "analytical_pct": 4.889,
+            "monte_carlo_pct": 4.28
+          },
+          "100": {
+            "analytical_pct": 39.423,
+            "monte_carlo_pct": 39.9
+          },
+          "1000": {
+            "analytical_pct": 99.3346,
+            "monte_carlo_pct": 99.22
+          }
+        },
+        "cold_recompute_rate_pct": 0.5,
+        "faulty_restores_for_99p9pct_conf": 1379,
+        "faulty_restores_for_99pct_conf": 919
+      },
+      {
+        "by_faulty_restore_count_B": {
+          "1": {
+            "analytical_pct": 1.0,
+            "monte_carlo_pct": 0.8
+          },
+          "10": {
+            "analytical_pct": 9.5618,
+            "monte_carlo_pct": 9.22
+          },
+          "100": {
+            "analytical_pct": 63.3968,
+            "monte_carlo_pct": 63.44
+          },
+          "1000": {
+            "analytical_pct": 99.9957,
+            "monte_carlo_pct": 100.0
+          }
+        },
+        "cold_recompute_rate_pct": 1.0,
+        "faulty_restores_for_99p9pct_conf": 688,
+        "faulty_restores_for_99pct_conf": 459
+      },
+      {
+        "by_faulty_restore_count_B": {
+          "1": {
+            "analytical_pct": 2.0,
+            "monte_carlo_pct": 1.76
+          },
+          "10": {
+            "analytical_pct": 18.2927,
+            "monte_carlo_pct": 17.88
+          },
+          "100": {
+            "analytical_pct": 86.738,
+            "monte_carlo_pct": 86.68
+          },
+          "1000": {
+            "analytical_pct": 100.0,
+            "monte_carlo_pct": 100.0
+          }
+        },
+        "cold_recompute_rate_pct": 2.0,
+        "faulty_restores_for_99p9pct_conf": 342,
+        "faulty_restores_for_99pct_conf": 228
+      },
+      {
+        "by_faulty_restore_count_B": {
+          "1": {
+            "analytical_pct": 5.0,
+            "monte_carlo_pct": 5.0
+          },
+          "10": {
+            "analytical_pct": 40.1263,
+            "monte_carlo_pct": 39.36
+          },
+          "100": {
+            "analytical_pct": 99.4079,
+            "monte_carlo_pct": 99.46
+          },
+          "1000": {
+            "analytical_pct": 100.0,
+            "monte_carlo_pct": 100.0
+          }
+        },
+        "cold_recompute_rate_pct": 5.0,
+        "faulty_restores_for_99p9pct_conf": 135,
+        "faulty_restores_for_99pct_conf": 90
+      },
+      {
+        "by_faulty_restore_count_B": {
+          "1": {
+            "analytical_pct": 10.0,
+            "monte_carlo_pct": 10.3
+          },
+          "10": {
+            "analytical_pct": 65.1322,
+            "monte_carlo_pct": 65.82
+          },
+          "100": {
+            "analytical_pct": 99.9973,
+            "monte_carlo_pct": 99.98
+          },
+          "1000": {
+            "analytical_pct": 100.0,
+            "monte_carlo_pct": 100.0
+          }
+        },
+        "cold_recompute_rate_pct": 10.0,
+        "faulty_restores_for_99p9pct_conf": 66,
+        "faulty_restores_for_99pct_conf": 44
+      }
+    ]
+  },
+  "benchmark": "v240_killshot_validation_step1",
+  "chaos_fuzzer_10k": {
+    "clean_controls_tested": 2500,
+    "detected_pct": 100.0,
+    "false_negatives": 0,
+    "false_positives": 0,
+    "mutations_detected": 7500,
+    "mutations_tested": 7500,
+    "per_surface": {
+      "dsse_intoto_v1": {
+        "fn": 0,
+        "fp": 0,
+        "mut_caught": 2500,
+        "p50_ms": 0.0291,
+        "p99_ms": 0.0415
+      },
+      "kv_seal_v11": {
+        "fn": 0,
+        "fp": 0,
+        "mut_caught": 2500,
+        "p50_ms": 0.0296,
+        "p99_ms": 0.1824
+      },
+      "mcp_tofu_latch": {
+        "fn": 0,
+        "fp": 0,
+        "mut_caught": 2500,
+        "p50_ms": 0.0373,
+        "p99_ms": 0.0674
+      }
+    },
+    "total_trials": 10000
+  },
+  "cost_of_proof_table": [
+    {
+      "coverage": "Offline Ed25519 provenance + Git Tree A->B refusal",
+      "median_ms": 0.0636,
+      "mode": "1. DSSE Receipt Only (sign+verify)"
+    },
+    {
+      "coverage": "Mode 1 + A1-A6 KV bitflip/layout/weight/steering/epoch",
+      "median_ms": 2.6454,
+      "mode": "2. DSSE + kv-seal/v1.1 (4 MiB shard)"
+    },
+    {
+      "coverage": "Mode 2 + pre-execution MCP rug-pull & secret-arg block",
+      "median_ms": 2.7175,
+      "mode": "3. DSSE + kv-seal/v1.1 + MCP TOFU Latch"
+    },
+    {
+      "coverage": "Mode 3 + 99.9% detection of persistent A7 bug within B=688 faulty restores",
+      "extra_compute_tax": "+1.0% amortized cold prefill",
+      "median_ms": 2.7175,
+      "mode": "4. Full Paranoid (+1% A7 cold sampling)"
+    }
+  ],
+  "ed25519_backend": "rust_pyo3",
+  "elapsed_s": 2.718,
+  "git_prereceive_protected_ref": {
+    "protected_ref_stayed_pinned_at_commit_a": true,
+    "push_tree_a_accepted": true,
+    "push_tree_a_ms": 326.8,
+    "push_tree_b_ms": 313.5,
+    "push_tree_b_refused": true,
+    "refusal_reason_in_git_stderr": true,
+    "src_tree_a_oid": "6e2d0d78bd6939f28db466df93e3c0ab7caa1561",
+    "src_tree_b_oid": "2607ec808131c6e5ec6bc724bd5b6c8a47c74467"
+  },
+  "host": "COLOSSUS",
+  "independent_openssl_dsse_interop": {
+    "genuine_msg": "Signature Verified Successfully",
+    "genuine_verified": true,
+    "openssl_version": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)",
+    "payload_byte_tamper_rejected": true,
+    "payload_type_tamper_rejected": true,
+    "untrusted_pubkey_rejected": true,
+    "zero_deadkey_code_on_verifier": true
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python_version": "3.14.7",
+  "receipt_sha256": "263368099f16a0d58729a5382f752170eb45217bf853e7198a9cc83f839fdcf1",
+  "timestamp_utc": "2026-12-02T09:10:17Z"
+}

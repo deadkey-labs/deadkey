@@ -36,13 +36,159 @@ from typing import Any, Callable, Iterable, List, Optional, Sequence
 from ._native import get_native_core
 from .commit_ledger import CommitLedger, Ed25519Keypair, ed25519_sign, ed25519_verify
 
-KV_SEAL_VERSION = "kv-seal/v1"
+KV_SEAL_VERSION = "kv-seal/v1.1"
+KV_SEAL_SUPPORTED_VERSIONS = ("kv-seal/v1", "kv-seal/v1.1")
 KV_SEAL_MAC_DOMAIN = b"DEADKEY-KV-SEAL-V1-LEAF\x00"
 KV_SEAL_NODE_DOMAIN = b"DEADKEY-KV-SEAL-V1-NODE\x00"
 KV_SEAL_SIG_DOMAIN = b"DEADKEY-KV-SEAL-V1-SIG\x00"
 DEFAULT_SEAL_CHUNK_BYTES = 1 * 1024 * 1024  # 1 MiB Merkle chunks (fine-grained for 4–64 MiB KV shards)
 _MERKLE_POOL: Optional[ThreadPoolExecutor] = None
 _MERKLE_POOL_LOCK = threading.Lock()
+
+
+def compute_layout_signature(
+    *,
+    dtype: str | None = "bf16",
+    endianness: str | None = "little",
+    dim_order: Sequence[str] | None = ("layer", "kv", "block", "head", "dim"),
+    page_size_tokens: int | None = 16,
+    block_size: int | None = 16,
+    num_kv_heads: int | None = 8,
+    head_dim: int | None = 128,
+    scale_mode: str | None = "none",
+    tp_rank: int | None = 0,
+    tp_world_size: int | None = 1,
+    q_group_interleave_stride: int | None = 1,
+    rope_theta: float | None = 1000000.0,
+    quant_group_size: int | None = 0,
+    state_kind: str | None = "paged_kv",
+    pack_format: str | None = "v1",
+) -> str:
+    """Consumer-independent canonical digest of packed KV tensor layout.
+
+    Raises `ValueError("LAYOUT_UNDERIVABLE: ...")` if any required parameter is None/missing
+    so a consumer NEVER silently assumes defaults (LMCache #4463 / Dynamo #14416 class).
+    """
+    fields = {
+        "dtype": dtype,
+        "endianness": endianness,
+        "dim_order": list(dim_order) if dim_order is not None else None,
+        "page_size_tokens": page_size_tokens,
+        "block_size": block_size,
+        "num_kv_heads": num_kv_heads,
+        "head_dim": head_dim,
+        "scale_mode": scale_mode,
+        "tp_rank": tp_rank,
+        "tp_world_size": tp_world_size,
+        "q_group_interleave_stride": q_group_interleave_stride,
+        "rope_theta": rope_theta,
+        "quant_group_size": quant_group_size,
+        "state_kind": state_kind,
+        "pack_format": pack_format,
+    }
+    missing = [k for k, v in fields.items() if v is None or v == ""]
+    if missing:
+        raise ValueError(f"LAYOUT_UNDERIVABLE: missing consumer layout parameters {missing}")
+    if fields["endianness"] not in ("little", "big"):
+        raise ValueError(f"LAYOUT_UNDERIVABLE: explicit endianness required, got {fields['endianness']!r}")
+    canonical = json.dumps(fields, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.blake2s(canonical, digest_size=16, person=b"DKKVLAY1").hexdigest()
+
+
+def keyed_blake2s_merkle_tree(
+    payload: bytes | bytearray | memoryview,
+    mac_key: bytes,
+    *,
+    chunk_size: int = DEFAULT_SEAL_CHUNK_BYTES,
+) -> tuple[bytes, list[bytes]]:
+    """Return `(root_16_bytes, leaf_hashes)` enabling O(touched_leaves) partial-restore proofs."""
+    if not mac_key:
+        raise ValueError("mac_key must be non-empty for keyed KV-Seal MAC")
+    key_32 = hashlib.blake2s(mac_key, digest_size=32, person=b"DKKVKEY1").digest()
+    mv = memoryview(payload).cast("B")
+    n = len(mv)
+    if n == 0:
+        leaf = hashlib.blake2s(
+            KV_SEAL_MAC_DOMAIN + b"\x00\x00\x00\x00",
+            digest_size=16,
+            key=key_32,
+        ).digest()
+        return leaf, [leaf]
+
+    offsets = list(range(0, n, chunk_size))
+
+    def _hash_leaf(item: tuple[int, int]) -> bytes:
+        idx, off = item
+        h = hashlib.blake2s(digest_size=16, key=key_32)
+        h.update(KV_SEAL_MAC_DOMAIN)
+        h.update(idx.to_bytes(4, "little"))
+        h.update(mv[off : off + chunk_size])
+        return h.digest()
+
+    if len(offsets) >= 2 and n >= 512 * 1024:
+        leaves = list(_get_merkle_pool().map(_hash_leaf, enumerate(offsets)))
+    else:
+        leaves = [_hash_leaf((idx, off)) for idx, off in enumerate(offsets)]
+
+    level = list(leaves)
+    while len(level) > 1:
+        nxt: list[bytes] = []
+        for i in range(0, len(level), 2):
+            left = level[i]
+            right = level[i + 1] if (i + 1) < len(level) else left
+            h = hashlib.blake2s(digest_size=16, key=key_32)
+            h.update(KV_SEAL_NODE_DOMAIN)
+            h.update(left)
+            h.update(right)
+            nxt.append(h.digest())
+        level = nxt
+    return level[0], leaves
+
+
+def verify_merkle_partial_leaves(
+    payload: bytes | bytearray | memoryview,
+    mac_key: bytes,
+    leaf_hashes_ref: Sequence[bytes],
+    expected_root: bytes,
+    leaf_indices: Sequence[int],
+    *,
+    chunk_size: int = DEFAULT_SEAL_CHUNK_BYTES,
+) -> tuple[bool, int]:
+    """Verify ONLY `leaf_indices` against `expected_root` in O(|leaf_indices|) bytes touched.
+
+    Returns `(ok, bytes_hashed)`. Beats full-buffer CRC32 structurally on partial prefix restores.
+    """
+    if not leaf_hashes_ref or not leaf_indices:
+        return False, 0
+    key_32 = hashlib.blake2s(mac_key, digest_size=32, person=b"DKKVKEY1").digest()
+    mv = memoryview(payload).cast("B")
+    leaves = list(leaf_hashes_ref)
+    bytes_hashed = 0
+    for idx in leaf_indices:
+        if idx < 0 or idx >= len(leaves):
+            return False, bytes_hashed
+        off = idx * chunk_size
+        chunk = mv[off : off + chunk_size]
+        bytes_hashed += len(chunk)
+        h = hashlib.blake2s(digest_size=16, key=key_32)
+        h.update(KV_SEAL_MAC_DOMAIN)
+        h.update(idx.to_bytes(4, "little"))
+        h.update(chunk)
+        leaves[idx] = h.digest()
+
+    level = leaves
+    while len(level) > 1:
+        nxt: list[bytes] = []
+        for i in range(0, len(level), 2):
+            left = level[i]
+            right = level[i + 1] if (i + 1) < len(level) else left
+            h = hashlib.blake2s(digest_size=16, key=key_32)
+            h.update(KV_SEAL_NODE_DOMAIN)
+            h.update(left)
+            h.update(right)
+            nxt.append(h.digest())
+        level = nxt
+    return hmac.compare_digest(level[0], expected_root), bytes_hashed
 
 
 def _get_merkle_pool() -> ThreadPoolExecutor:
@@ -228,7 +374,7 @@ def keyed_blake2s_merkle_root(
 
 @dataclass(frozen=True)
 class KvSealEnvelope:
-    """Cryptographic integrity, provenance, and scoped-epoch envelope for one KV shard."""
+    """Cryptographic integrity, consumer-compatibility, and scoped-epoch envelope for one KV shard."""
 
     version: str
     chunk_key: str
@@ -244,24 +390,33 @@ class KvSealEnvelope:
     admitted_at_ns: int
     mediator_pubkey_hex: str
     ed25519_sig_hex: str
+    # v1.1 consumer-derived compatibility fields (SGLang #26792 weight revision + LMCache #4463 layout)
+    model_revision: str = ""
+    layout_signature: str = ""
+    steering_signature: str = ""
 
     def signing_message(self) -> bytes:
+        body: dict[str, Any] = {
+            "version": self.version,
+            "chunk_key": self.chunk_key,
+            "tenant_id": self.tenant_id,
+            "model_id": self.model_id,
+            "scoped_epoch_hex": self.scoped_epoch_hex,
+            "memory_ids_hash_hex": self.memory_ids_hash_hex,
+            "payload_len": self.payload_len,
+            "chunk_size": self.chunk_size,
+            "num_chunks": self.num_chunks,
+            "merkle_root_hex": self.merkle_root_hex,
+            "generation_id": self.generation_id,
+            "admitted_at_ns": self.admitted_at_ns,
+            "mediator_pubkey_hex": self.mediator_pubkey_hex,
+        }
+        if self.version != "kv-seal/v1" or self.model_revision or self.layout_signature or self.steering_signature:
+            body["model_revision"] = self.model_revision
+            body["layout_signature"] = self.layout_signature
+            body["steering_signature"] = self.steering_signature
         canonical = json.dumps(
-            {
-                "version": self.version,
-                "chunk_key": self.chunk_key,
-                "tenant_id": self.tenant_id,
-                "model_id": self.model_id,
-                "scoped_epoch_hex": self.scoped_epoch_hex,
-                "memory_ids_hash_hex": self.memory_ids_hash_hex,
-                "payload_len": self.payload_len,
-                "chunk_size": self.chunk_size,
-                "num_chunks": self.num_chunks,
-                "merkle_root_hex": self.merkle_root_hex,
-                "generation_id": self.generation_id,
-                "admitted_at_ns": self.admitted_at_ns,
-                "mediator_pubkey_hex": self.mediator_pubkey_hex,
-            },
+            body,
             sort_keys=True,
             separators=(",", ":"),
         ).encode("utf-8")
@@ -273,6 +428,9 @@ class KvSealEnvelope:
             "chunk_key": self.chunk_key,
             "tenant_id": self.tenant_id,
             "model_id": self.model_id,
+            "model_revision": self.model_revision,
+            "layout_signature": self.layout_signature,
+            "steering_signature": self.steering_signature,
             "scoped_epoch_hex": self.scoped_epoch_hex,
             "memory_ids_hash_hex": self.memory_ids_hash_hex,
             "payload_len": self.payload_len,
@@ -344,6 +502,9 @@ class KvSealEngine:
         scoped_epoch_hex: str,
         memory_ids_hash_hex: str = "",
         generation_id: int = 1,
+        model_revision: str = "",
+        layout_signature: str = "",
+        steering_signature: str = "",
     ) -> KvSealEnvelope:
         k_str = _canonical_key_str(key)
         root_b, num_chunks = keyed_blake2s_merkle_root(
@@ -364,6 +525,9 @@ class KvSealEngine:
             admitted_at_ns=time.time_ns(),
             mediator_pubkey_hex=self.keypair.public_key.hex(),
             ed25519_sig_hex="",
+            model_revision=str(model_revision),
+            layout_signature=str(layout_signature),
+            steering_signature=str(steering_signature),
         )
         sig = ed25519_sign(self.keypair.seed, draft.signing_message())
         return KvSealEnvelope(
@@ -381,6 +545,9 @@ class KvSealEngine:
             admitted_at_ns=draft.admitted_at_ns,
             mediator_pubkey_hex=draft.mediator_pubkey_hex,
             ed25519_sig_hex=sig.hex(),
+            model_revision=draft.model_revision,
+            layout_signature=draft.layout_signature,
+            steering_signature=draft.steering_signature,
         )
 
     def verify(
@@ -393,6 +560,9 @@ class KvSealEngine:
         expected_model_id: str,
         current_scoped_epoch_hex: str,
         expected_generation_id: Optional[int] = None,
+        expected_model_revision: Optional[str] = None,
+        expected_layout_signature: Optional[str] = None,
+        expected_steering_signature: Optional[str] = None,
     ) -> KvSealCheckResult:
         t0 = time.perf_counter()
         k_str = _canonical_key_str(key)
@@ -400,14 +570,14 @@ class KvSealEngine:
             return KvSealCheckResult(
                 ok=False,
                 code="MISSING_ENVELOPE",
-                detail="No kv-seal/v1 envelope found for shard",
+                detail="No kv-seal/v1.1 envelope found for shard",
                 elapsed_ms=(time.perf_counter() - t0) * 1000.0,
                 chunk_key=k_str,
                 payload_len=len(payload),
                 native_ed25519=self._native,
             )
 
-        if envelope.version != KV_SEAL_VERSION or envelope.chunk_key != k_str:
+        if envelope.version not in KV_SEAL_SUPPORTED_VERSIONS or envelope.chunk_key != k_str:
             return KvSealCheckResult(
                 ok=False,
                 code="KEY_OR_VERSION_MISMATCH",
@@ -467,6 +637,56 @@ class KvSealEngine:
                 ok=False,
                 code="MODEL_MISMATCH",
                 detail=f"Model mismatch: shard={envelope.model_id} expected={expected_model_id}",
+                elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+                chunk_key=k_str,
+                payload_len=len(payload),
+                generation_id=envelope.generation_id,
+                native_ed25519=self._native,
+            )
+        # 2b. Consumer-derived weight revision, packed KV layout, and steering checks
+        #     (SGLang #26792 online weight-update zombie hit & LMCache #4463 / Dynamo #14416 layout mismatch)
+        if expected_model_revision is not None and not hmac.compare_digest(
+            envelope.model_revision, expected_model_revision
+        ):
+            return KvSealCheckResult(
+                ok=False,
+                code="MODEL_REVISION_MISMATCH",
+                detail=(
+                    f"Weight/adapter revision changed (SGLang #26792 class): "
+                    f"shard={envelope.model_revision} expected={expected_model_revision}"
+                ),
+                elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+                chunk_key=k_str,
+                payload_len=len(payload),
+                generation_id=envelope.generation_id,
+                native_ed25519=self._native,
+            )
+        if expected_layout_signature is not None and not hmac.compare_digest(
+            envelope.layout_signature, expected_layout_signature
+        ):
+            return KvSealCheckResult(
+                ok=False,
+                code="LAYOUT_MISMATCH",
+                detail=(
+                    f"Packed KV layout/dtype/rank mismatch (LMCache #4463 / Dynamo #14416 class): "
+                    f"shard={envelope.layout_signature} expected={expected_layout_signature}"
+                ),
+                elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+                chunk_key=k_str,
+                payload_len=len(payload),
+                generation_id=envelope.generation_id,
+                native_ed25519=self._native,
+            )
+        if expected_steering_signature is not None and not hmac.compare_digest(
+            envelope.steering_signature, expected_steering_signature
+        ):
+            return KvSealCheckResult(
+                ok=False,
+                code="STEERING_MISMATCH",
+                detail=(
+                    f"Control-vector / steering config mismatch: "
+                    f"shard={envelope.steering_signature} expected={expected_steering_signature}"
+                ),
                 elapsed_ms=(time.perf_counter() - t0) * 1000.0,
                 chunk_key=k_str,
                 payload_len=len(payload),
@@ -545,12 +765,15 @@ class KvSealEngine:
 
 @dataclass
 class ScopeContext:
-    """Active tenant + model + scoped bi-temporal epoch bound to a KV lookup/admission."""
+    """Active consumer-derived tenant, model, weight revision, KV layout, steering & scoped epoch."""
 
     tenant_id: str
     model_id: str
     scoped_epoch_hex: str
     memory_ids_hash_hex: str = ""
+    model_revision: str = ""
+    layout_signature: str = ""
+    steering_signature: str = ""
 
 
 class KvSealLMCacheBackend(_LMCacheBase):  # type: ignore[misc,valid-type]
@@ -658,6 +881,9 @@ class KvSealLMCacheBackend(_LMCacheBase):  # type: ignore[misc,valid-type]
             expected_model_id=scope.model_id,
             current_scoped_epoch_hex=scope.scoped_epoch_hex,
             expected_generation_id=check_gen,
+            expected_model_revision=scope.model_revision if scope.model_revision else None,
+            expected_layout_signature=scope.layout_signature if scope.layout_signature else None,
+            expected_steering_signature=scope.steering_signature if scope.steering_signature else None,
         )
         if not res.ok:
             self._record_rejection(key, res)
@@ -682,14 +908,27 @@ class KvSealLMCacheBackend(_LMCacheBase):  # type: ignore[misc,valid-type]
             hmac.compare_digest(env.tenant_id, scope.tenant_id)
             and hmac.compare_digest(env.model_id, scope.model_id)
             and hmac.compare_digest(env.scoped_epoch_hex, scope.scoped_epoch_hex)
+            and (not scope.model_revision or hmac.compare_digest(env.model_revision, scope.model_revision))
+            and (not scope.layout_signature or hmac.compare_digest(env.layout_signature, scope.layout_signature))
+            and (not scope.steering_signature or hmac.compare_digest(env.steering_signature, scope.steering_signature))
         ):
-            # Fast-path scoped epoch eviction before touching NVMe/network!
+            # Fast-path scoped epoch / compatibility eviction before touching NVMe/network!
+            if not hmac.compare_digest(env.tenant_id, scope.tenant_id):
+                code = "TENANT_MISMATCH"
+            elif scope.model_revision and not hmac.compare_digest(env.model_revision, scope.model_revision):
+                code = "MODEL_REVISION_MISMATCH"
+            elif scope.layout_signature and not hmac.compare_digest(env.layout_signature, scope.layout_signature):
+                code = "LAYOUT_MISMATCH"
+            elif scope.steering_signature and not hmac.compare_digest(env.steering_signature, scope.steering_signature):
+                code = "STEERING_MISMATCH"
+            else:
+                code = "STALE_SCOPED_EPOCH"
             self._record_rejection(
                 key,
                 KvSealCheckResult(
                     ok=False,
-                    code="STALE_SCOPED_EPOCH" if env.tenant_id == scope.tenant_id else "TENANT_MISMATCH",
-                    detail="Fast-path contains() rejected stale scoped epoch or tenant mismatch",
+                    code=code,
+                    detail=f"Fast-path contains() rejected incompatible or stale shard ({code})",
                     elapsed_ms=0.0,
                     chunk_key=k_str,
                     generation_id=env.generation_id,
@@ -728,6 +967,9 @@ class KvSealLMCacheBackend(_LMCacheBase):  # type: ignore[misc,valid-type]
                 scoped_epoch_hex=scope.scoped_epoch_hex,
                 memory_ids_hash_hex=scope.memory_ids_hash_hex,
                 generation_id=gen,
+                model_revision=scope.model_revision,
+                layout_signature=scope.layout_signature,
+                steering_signature=scope.steering_signature,
             )
             # Re-read buffer to catch concurrent mutation / torn-write during admission!
             snap_after = _extract_bytes(obj)

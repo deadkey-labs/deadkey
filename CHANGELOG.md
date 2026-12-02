@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.4.0 (2026-12-02) — DSSE `in-toto` v1 Envelopes, Pre-Execution MCP TOFU Latch & `kv-seal/v1.1` Restore Eligibility
+- **Added `deadkey.dsse_envelope` (`sign_dsse`, `verify_dsse`, `create_git_commit_receipt`, `verify_git_commit_receipt`):**
+  - Standard **DSSE 1.0 PAE + `in-toto` v1** Ed25519 envelopes verifiable offline with zero Deadkey dependencies — independently verified on a second Linux machine using raw **`OpenSSL 3.5.5`** (`openssl pkeyutl -verify -pubin -rawin`, rejecting `payloadType` tamper, 1-byte payload tamper, and untrusted keys; `data/v240_killshot_step1_fuzzer_interop_v1.json`).
+  - Real Git bare-remote `pre-receive` enforcement: accepts Tree A (`6e2d0d78...`) with matching DSSE receipt and refuses sneaky Tree B (`2607ec80...`) with `TREE_OID_MISMATCH`.
+- **Added `deadkey.mcp_latch` (`McpToolLatch`, `LatchPolicy`, `ToolSchemaPinStore`, `compute_tool_schema_hash`):**
+  - Pre-execution Trust-On-First-Use (TOFU) tool-schema pinning, secret/exfil argument blocking (`.env`, private keys, raw token leaks), and stale bi-temporal memory epoch gating with signed receipts (`2,500/2,500` chaos mutations blocked, `0` FN / `0` FP, p50 `0.0373 ms`).
+  - *Explicit scope:* schema-pinning + TOFU + secret-arg guard, NOT an OS/syscall capability sandbox.
+- **Upgraded `deadkey.kv_seal` to `kv-seal/v1.1` (`compute_layout_signature`, `keyed_blake2s_merkle_tree`, `verify_merkle_partial_leaves`, `model_revision`, `steering_vector_sha256`):**
+  - Consumer-derived restore eligibility blocking **`6/6` consumer-side KV attacks** (`A1` bitflip, `A2` packed GQA layout disagreement `LMCache #4463 / Dynamo #14416`, `A3` post-weight-update zombie hit `SGLang #26792`, `A4` LoRA/steering drift, `A5` arch-twin aliasing, `A6` cross-epoch replay) on real `lmcache 0.5.7.post1` (`data/stage1_doom_real_lmcache_v11_v2.json`).
+  - **Live `vLLM 0.34.0` + `LMCache 0.5.7.post1` 4-Policy TTFT & Restore Trace (`data/v240_step2_live_vllm_4policy_ttft_v1.json`, `Qwen/Qwen3-8B-AWQ`, `VLLM_SERVER_DEV_MODE=1`):** `16 MiB` disk shard verify overhead `8.11 ms` pure-Python (`0.63%` of `1,279.80 ms` cold TTFT; `50.45 ms` effective warm TTFT = **`99.3%` of warm TTFT savings kept**); live two-arm restore trace rejected `#4463` layout mismatch (`LAYOUT_MISMATCH`) and `#26792` weight revision (`MODEL_REVISION_MISMATCH`), firing live `POST /reset_prefix_cache HTTP 200` and bit-matching cold recompute.
+  - **Honest `A7` Producer-Bug Disclosure:** Single unchecked restores have `0%` cryptographic guarantee against an honest same-manifest producer bug; persistent `A7` bugs are bounded statistically across `B` **faulty restores** ($1 - (1 - p)^B$: at `p=1%`, `99.9%` detection requires `B=688` faulty restores; at `p=1/256`, `B=1,765`).
+- **Hardened `deadkey.mcp_server`:** Enforced UTF-8 stdio streams on Windows (`PYTHONUTF8=0` safe).
+- **Testing & Fuzzing:** `56/56` `unittest` cases pass in both Rust `_deadkey_core` and `DEADKEY_PURE_PYTHON=1`; `10,000`-trial chaos fuzzer (`7,500` random mutations + `2,500` clean controls) hit `100.0%` detection (`0` FN, `0` FP).
+
 ## 2.3.1 (2026-12-01) — `kv-seal/v1` Scoped-Epoch LMCache Plugin, 3-Arch `LongMemEval-V2`, 4-Bit KV Study & CI Decouple
 - **Added `deadkey.kv_seal` (`KvSealEngine`, `KvSealLMCacheBackend`, `compute_scoped_epoch_from_store`):**
   - Drop-in `LMCache` `StorageBackendInterface` wrapper binding KV shards to **scoped bi-temporal memory epochs** (strictly the `(tenant_id, memory_ids)` subset read into the prompt — `0%` false invalidation on unrelated memory writes), keyed BLAKE2s-128 parallel Merkle MAC (`2.96 GiB/s` on 16 MiB shards), RFC 8032 Ed25519 mediator signatures, and admission + async load-completion generation fences (`LMCache` Issue `#5375` class torn-write / buffer-reclaim races).

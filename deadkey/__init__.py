@@ -63,6 +63,19 @@ from .commit_ledger import (
     ed25519_verify_batch,
     verify_detached_receipt,
 )
+from .dsse_envelope import (
+    DSSE_PAYLOAD_TYPE_INTOTO,
+    INTOTO_STATEMENT_TYPE,
+    PREDICATE_GIT_COMMIT_LATCH_V1,
+    PREDICATE_KV_RESTORE_DECISION_V1,
+    PREDICATE_TOOL_EXECUTION_V1,
+    build_intoto_statement,
+    create_git_commit_receipt,
+    dsse_pae,
+    sign_dsse,
+    verify_dsse,
+    verify_git_commit_receipt,
+)
 from .dynamic_steering import DualGpuDynamicSteerer, SteeringDecision, witness_frames_udp
 from .hdc_index import BitwiseHDCIndex, encode_text_hv, hamming_similarity
 from .kv_seal import (
@@ -71,11 +84,21 @@ from .kv_seal import (
     KvSealEnvelope,
     KvSealLMCacheBackend,
     ScopeContext,
+    compute_layout_signature,
     compute_scoped_epoch,
     compute_scoped_epoch_from_store,
     keyed_blake2s_merkle_root,
+    keyed_blake2s_merkle_tree,
+    verify_merkle_partial_leaves,
 )
 from .lab_leases import LabLeaseLedger
+from .mcp_latch import (
+    LatchOutcome,
+    LatchPolicy,
+    McpToolLatch,
+    ToolSchemaPinStore,
+    compute_tool_schema_hash,
+)
 from .memory_store import MemoryStore
 from .repo_compiler import compile_repo, query_repo_hybrid
 from .sealed_kv import (
@@ -100,7 +123,7 @@ from .vllm_sglang_kv import (
     flush_engine_prefix_cache,
 )
 
-__version__ = "2.3.1"
+__version__ = "2.4.0"
 
 EXPERIMENTAL_EXPORTS = (
     "QuorumSession",
@@ -114,6 +137,11 @@ EXPERIMENTAL_EXPORTS = (
 __all__ = [
     "__version__",
     "EXPERIMENTAL_EXPORTS",
+    "DSSE_PAYLOAD_TYPE_INTOTO",
+    "INTOTO_STATEMENT_TYPE",
+    "PREDICATE_GIT_COMMIT_LATCH_V1",
+    "PREDICATE_KV_RESTORE_DECISION_V1",
+    "PREDICATE_TOOL_EXECUTION_V1",
     "BitwiseHDCIndex",
     "CommitLedger",
     "ConformalEpistemicCalibrator",
@@ -132,7 +160,10 @@ __all__ = [
     "KvSealLMCacheBackend",
     "LabLeaseLedger",
     "LatchEvaluation",
+    "LatchOutcome",
+    "LatchPolicy",
     "LedgerAuditResult",
+    "McpToolLatch",
     "MemoryStore",
     "ProvenanceLattice",
     "QuorumSession",
@@ -140,20 +171,26 @@ __all__ = [
     "ScopeContext",
     "SemanticEpistemicCritic",
     "SteeringDecision",
+    "ToolSchemaPinStore",
     "TurnLane",
     "VerificationResult",
     "averaging_fuse",
     "build_frame_v2",
+    "build_intoto_statement",
     "compile_repo",
     "compute_key_id",
+    "compute_layout_signature",
     "compute_scoped_epoch",
     "compute_scoped_epoch_from_store",
+    "compute_tool_schema_hash",
     "compute_witness_pin_mac",
     "conflict_score",
     "correlated_fuse",
     "create_detached_receipt",
+    "create_git_commit_receipt",
     "cumulative_fuse",
     "discover_kv_shards",
+    "dsse_pae",
     "ed25519_backend",
     "ed25519_public_key",
     "ed25519_sign",
@@ -168,6 +205,7 @@ __all__ = [
     "fuse_quorum_frames",
     "hamming_similarity",
     "keyed_blake2s_merkle_root",
+    "keyed_blake2s_merkle_tree",
     "memory_epoch_fingerprint",
     "model_fingerprint",
     "native_available",
@@ -177,6 +215,7 @@ __all__ = [
     "restore_sealed_slot",
     "save_sealed_slot",
     "seal_kv_file",
+    "sign_dsse",
     "slot_fingerprint",
     "temporal_decay",
     "tier_a_interior_detection_prob",
@@ -184,8 +223,11 @@ __all__ = [
     "uncertainty_to_cvec_scale",
     "uncertainty_to_sampling_params",
     "verify_detached_receipt",
+    "verify_dsse",
+    "verify_git_commit_receipt",
     "verify_kv_full",
     "verify_kv_lazy",
+    "verify_merkle_partial_leaves",
     "verify_messages",
     "witness_frames_udp",
 ]

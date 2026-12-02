@@ -1,0 +1,108 @@
+{
+  "HAS_LMCACHE": true,
+  "benchmark": "v240_step2_live_vllm_4policy_ttft_v1",
+  "container_hostname": "1df68583cbad",
+  "elapsed_s": 33.495,
+  "four_policy_16mib_cost_split": {
+    "iters": 15,
+    "policies": {
+      "1_UNCHECKED": {
+        "catches": [],
+        "effective_warm_ttft_ms": 42.34,
+        "read_ms": 3.3336,
+        "total_load_ms": 3.3336,
+        "ttft_saved_vs_cold_ms": 1237.46,
+        "verify_overhead_ms": 0.0
+      },
+      "2_CRC32": {
+        "catches": [
+          "A1_bitflip"
+        ],
+        "digest_ms": 2.5656,
+        "effective_warm_ttft_ms": 44.91,
+        "read_ms": 3.3336,
+        "total_load_ms": 5.8992,
+        "ttft_saved_vs_cold_ms": 1234.89,
+        "verify_overhead_ms": 2.5656
+      },
+      "3_VERSIONED_KEY": {
+        "catches_if_honest_writers_only": [
+          "A2_layout_if_in_key",
+          "A3_weight_rev_if_in_key",
+          "A6_epoch_if_in_key"
+        ],
+        "effective_warm_ttft_ms": 42.35,
+        "key_check_ms": 0.0019,
+        "misses": [
+          "A1_bitflip",
+          "untrusted_or_cross_store_writer",
+          "forged_metadata",
+          "detached_offline_audit"
+        ],
+        "read_ms": 3.3336,
+        "total_load_ms": 3.3355,
+        "ttft_saved_vs_cold_ms": 1237.45,
+        "verify_overhead_ms": 0.0019
+      },
+      "4_KV_SEAL_V1_1": {
+        "catches": [
+          "A1_bitflip",
+          "A2_layout",
+          "A3_weight_rev",
+          "A4_steering",
+          "A5_arch_twin",
+          "A6_scoped_epoch",
+          "untrusted_writer"
+        ],
+        "ed25519_manifest_ms": 3.0745,
+        "effective_warm_ttft_ms": 50.45,
+        "merkle_digest_ms": 5.3414,
+        "read_ms": 3.3336,
+        "total_load_ms": 11.4422,
+        "ttft_saved_vs_cold_ms": 1229.35,
+        "verify_overhead_ms": 8.1086
+      }
+    },
+    "shard_bytes": 16777216
+  },
+  "gpu_name": "NVIDIA GeForce RTX 4080 Laptop GPU",
+  "host_node": "doom-linux (container)",
+  "live_two_arm_restore_trace": {
+    "arm1_matching_consumer": {
+      "exact_match_cold_ref": true,
+      "kv_seal_hit": true,
+      "ttft_ms": 36.9
+    },
+    "arm2a_layout_mismatch_4463": {
+      "kv_seal_rejected": true,
+      "recompute_ttft_ms": 1195.89,
+      "recomputed_exact_match_cold_ref": true,
+      "reject_code": "LAYOUT_MISMATCH",
+      "reset_prefix_cache_http": 200
+    },
+    "arm2b_weight_revision_26792": {
+      "kv_seal_rejected": true,
+      "recompute_ttft_ms": 1196.19,
+      "recomputed_exact_match_cold_ref": true,
+      "reject_code": "MODEL_REVISION_MISMATCH",
+      "reset_prefix_cache_http": 200
+    }
+  },
+  "live_vllm_baseline": {
+    "cold_ref_text": "The active timeout_sec for gateway_alpha is 300 seconds and the revision_tag is REV-2026-12-02.",
+    "cold_ref_total_ms": 1736.05,
+    "cold_ref_ttft_ms": 1279.8,
+    "warm_exact_match_cold": true,
+    "warm_hit_total_ms": 510.92,
+    "warm_hit_ttft_ms": 39.01,
+    "warm_ttft_speedup": 32.81
+  },
+  "lmcache_version": "0.5.7.post1",
+  "model": "Qwen/Qwen3-8B-AWQ",
+  "python_version": "3.12.3",
+  "receipt_sha256": "cbb37f094bbcea4f4baf72761fe52f7a6ba49ea064ef84a57efa1e55ce0a14b6",
+  "timestamp_utc": "2026-12-02T09:14:20Z",
+  "torch_version": "2.14.0+cu130",
+  "vllm_ready_s": 27.02,
+  "vllm_version": "0.34.0"
+}

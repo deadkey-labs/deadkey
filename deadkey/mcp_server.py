@@ -572,6 +572,13 @@ class EpistemicMemoryMCPServer:
             return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": str(exc)}}
 
     def serve_stdio(self) -> None:
+        for stream in (sys.stdin, sys.stdout):
+            reconf = getattr(stream, "reconfigure", None)
+            if callable(reconf):
+                try:
+                    reconf(encoding="utf-8")
+                except Exception:
+                    pass
         for line in sys.stdin:
             line = line.strip()
             if not line:
@@ -582,7 +589,11 @@ class EpistemicMemoryMCPServer:
                 continue
             resp = self.handle_request(req)
             if resp is not None:
-                sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+                payload = json.dumps(resp, ensure_ascii=False) + "\n"
+                try:
+                    sys.stdout.write(payload)
+                except UnicodeEncodeError:
+                    sys.stdout.write(json.dumps(resp, ensure_ascii=True) + "\n")
                 sys.stdout.flush()
 
 

@@ -1,7 +1,7 @@
 # DEADKEY
 
-> **Stop AI agents from silently committing lies — `0.14 ms` CPU · `0 MiB` GPU VRAM · signed Ed25519 receipts.**
-> Zero-dependency Python 3.10+ stdlib (`dependencies = []`) + optional Apache-2.0 Rust native core (`_deadkey_core`, `589,970` parallel Ed25519 batch verifications/s, `5.68–10.74 GB/s` cold-to-warm Sealed KV) and standalone `deadkeyd` daemon.
+> **Stop AI agents from silently committing lies — `0.14 ms` CPU · `0 MiB` GPU VRAM · OpenSSL-verifiable DSSE Ed25519 receipts.**
+> Zero-dependency Python 3.10+ stdlib (`dependencies = []`) + optional Apache-2.0 Rust native core (`_deadkey_core`, `49k` 1T sign/s, `39k` 1T verify/s, `558k–590k` parallel batch verify/s on `32` logical CPUs, `256 B` payload, `key_reuse=True`, `no fsync`) and standalone `deadkeyd` daemon.
 
 *On bare-metal terminals, a dead key holds output until a verified state completes. In Deadkey, nothing commits until the receipt locks.*
 
@@ -17,7 +17,7 @@ pip install deadkey
 # 1. Watch an unguarded agent break vs. Deadkey hold in 10 seconds (0 GPU)
 python -m bench.demo_break_vs_hold
 
-# 2. Sign & offline-verify an RFC 8032 Ed25519 commit receipt (589,970 sigs/s with Rust wheel)
+# 2. Sign & offline-verify an RFC 8032 Ed25519 commit receipt (558k-590k parallel batch verify/s with Rust wheel)
 deadkey-audit keygen --out ./ci_signer
 deadkey-audit record --ledger ./audit.jsonl --key ./ci_signer.key.json \
   --action sql_migration --target 042_idx.sql --decision COMMIT --artifact ./042_idx.sql
@@ -80,18 +80,26 @@ Evaluated blind one-shot on SHA-sealed Ceiling-Breaker v3.2 (`N=48` per model, `
 
 ---
 
-### 3. Production Integrity: Rust Ed25519 Commit Ledger + Live `vLLM` / `SGLang` / `llama.cpp` Sealed KV (`DK-KV`)
+### 3. Production Integrity (`v2.4.0`): DSSE `in-toto` v1 Receipts + MCP TOFU Latch + `kv-seal/v1.1` Live `vLLM` / `LMCache` / `SGLang`
 
+- **DSSE `in-toto` v1 Envelopes & Git Tree OID Commit Latch (`deadkey/dsse_envelope.py`, `data/v240_killshot_step1_fuzzer_interop_v1.json`):**
+  - Standard **DSSE 1.0 PAE + `in-toto` v1** Ed25519 receipts (`0.0636 ms` sign+verify with Rust `_deadkey_core`), independently verified on a second Linux machine using raw **`OpenSSL 3.5.5`** (`openssl pkeyutl -verify -pubin -rawin`, **zero Deadkey code on verifier** — rejects `payloadType` tamper, 1-byte tamper, and untrusted keys).
+  - Real Git bare-remote `pre-receive` hook verified: accepts Tree A (`6e2d0d78...`) and refuses sneaky Tree B (`2607ec80...`) with `TREE_OID_MISMATCH`.
+- **Pre-Execution MCP TOFU Latch (`deadkey/mcp_latch.py`):**
+  - Pins MCP tool schemas on first use (`ToolSchemaPinStore`), blocks tool-description rug-pulls, `.env`/secret-argument exfiltration, and stale bi-temporal memory epochs BEFORE execution, emitting signed receipts (`2,500/2,500` chaos mutations blocked, `0` FN / `0` FP, p50 `0.0373 ms`).
+  - *Explicit scope:* schema-pinning + TOFU + secret-arg guard, **not** an OS/syscall capability sandbox.
+- **`kv-seal/v1.1` Consumer-Derived KV Restore Eligibility (`deadkey/kv_seal.py`, `KvSealLMCacheBackend`, `data/stage1_doom_real_lmcache_v11_v2.json` + `data/v240_step2_live_vllm_4policy_ttft_v1.json`):**
+  - Catches **`6/6` consumer-side KV attack classes** on real `lmcache 0.5.7.post1` (`StorageBackendInterface`) + live `vLLM 0.34.0`: `A1` bitflip, **`A2` packed GQA layout disagreement (`LMCache #4463 / Dynamo #14416`)**, **`A3` post-weight-update zombie hit (`SGLang #26792`)**, `A4` LoRA/steering drift, `A5` arch-twin aliasing, and `A6` scoped bi-temporal epoch replay (`0%` unrelated memory thrash).
+  - **Live `vLLM 0.34.0` (`Qwen/Qwen3-8B-AWQ`, `VLLM_SERVER_DEV_MODE=1`) + `LMCache 0.5.7.post1` 4-Policy TTFT Split (`16 MiB` disk shard, pure-Python Ed25519 in Linux container):** Cold TTFT `1,279.80 ms` vs Warm HIT `39.01 ms` (`32.81×`). `1_UNCHECKED` `42.34 ms` (`0/6`), `2_CRC32` `44.91 ms` (`1/6`), `3_VERSIONED_KEY` `42.35 ms` (honest writers only), **`4_KV_SEAL_V1_1` `50.45 ms` (`8.11 ms` verify = `0.63%` of cold TTFT → `99.3%` of warm TTFT savings preserved; install `deadkey[native]` to cut Ed25519 from `3.07 ms → 0.03 ms`)**. On the same intact shard, `#4463` layout mismatch (`LAYOUT_MISMATCH`) and `#26792` weight revision (`MODEL_REVISION_MISMATCH`) both fired live **`POST /reset_prefix_cache HTTP 200`** and bit-matched cold recompute (`1,196 ms`).
+  - **`10,000`-Iteration Chaos Fuzzer (`Rust`):** `7,500/7,500 (100.0%)` random mutations caught across `kv-seal/v1.1`, DSSE, and MCP TOFU latch (`0` FN, `0` FP across `2,500` clean controls).
+  - **Honest `A7` Producer-Bug Disclosure:** Single unchecked restores have `0%` cryptographic guarantee against an honest same-manifest producer bug. Persistent `A7` bugs are detected across `B` **faulty restores** via cold-recompute sampling ($1 - (1 - p)^B$): at `p = 1.0%`, `99.9%` confidence requires `B = 688` faulty restores; at `p = 1/256`, `B = 1,765`.
 - **RFC 8032 Ed25519 Signed Commit Ledger (`deadkey/commit_ledger.py`, `deadkey-audit`, receipt `data/ed25519_ledger_bench_v1.json`):**
-  - Pure Python 3.10+ stdlib out of the box (`501.0` verifications/s) with transparent optional Rust `_deadkey_core v0.2.0` acceleration (`ed25519-dalek` v2 `verify_strict` + 16-core `rayon` batch verify): **`589,970.5` batch verifications/s (`1,177.6×` vs pure Python)**, auditing a full `1,000`-entry hash-chained JSONL ledger in **`11.496 ms`** (`0 MiB` VRAM). Detached offline `.dkreceipt.json` files catch 1-bit payload edits, mid-chain deletions, untrusted keys, and post-sign artifact tampering (producing verifiable audit evidence for mapped controls under SOC 2, ISO/IEC 42001 A.6.2.8, and EU AI Act Article 12).
-- **Scoped-Epoch `kv-seal/v1` LMCache Plugin (`deadkey/kv_seal.py`, `KvSealLMCacheBackend`, receipt `data/stage2_kv_seal_v1_lmcache_bench.json`):**
-  - Wraps `LMCache` `StorageBackendInterface` (`lmcache 0.5.7.post1`) with **scoped bi-temporal memory epoch binding** (hashing ONLY the `(tenant_id, memory_ids)` records read into the prompt — **`0%` cache thrashing on unrelated memory writes**), parallel keyed BLAKE2s-128 Merkle MACs (`2.96 GiB/s` on 16 MiB shards), RFC 8032 Ed25519 mediator signatures, and admission + async load-completion generation fences (`LMCache` Issue `#5375` class torn-write / buffer-reclaim races).
-  - On 4-arm poisoned/stale synthetic 4 MiB & 16 MiB KV shards (real `LMCache` backend + Linux Rust `_deadkey_core`): **`KV_SEAL_V1` caught `5/5` attack classes** (`3.04 ms` / `5.29 ms`, `5/5` Ed25519 ledger OK) vs **`AES-256-GCM` `3/5`** (blind to stale memory epochs & async races), **`CRC32` `1/5`**, and **`STOCK` `0/5`**.
-  - **Live 4-Turn `vLLM` + `kv-seal/v1` End-to-End (`data/stage2b_live_vllm_kv_seal_v1.json`, `sha=4250ac598b80a77c`, `Qwen3-8B-AWQ`):** Turn 1 admitted 16 MiB shard (`900s` policy) → Turn 2 unrelated `ui_theme` write stayed **HIT (`0%` thrash, `0` resets)** → Turn 3 policy supersede (`900 → 300s`) fired live **`POST /reset_prefix_cache HTTP 200`** + live recompute (`300`) + post-reset clean verify → Turn 4 1-bit tamper & injected `#5375` race fired live **`POST /reset_prefix_cache HTTP 200`** + clean recovery (`100%` Rust Ed25519 ledger verified).
+  - Pure Python 3.10+ stdlib out of the box (`501.0` verifications/s) with transparent optional Rust `_deadkey_core v0.2.0` acceleration (`ed25519-dalek` v2 `verify_strict` + `rayon`): `49,048.5` 1T sign/s, `39,361.1` 1T verify/s, **`557,848.9–589,970.5` parallel batch verifications/s** (`32` logical CPUs, `256 B` payload, `key_reuse=True`, `no fsync`), auditing a full `1,000`-entry hash-chained JSONL ledger in **`11.5–14.6 ms`** (`0 MiB` VRAM). Detached offline `.dkreceipt.json` files catch 1-bit payload edits, mid-chain deletions, untrusted keys, and post-sign artifact tampering (producing verifiable audit evidence for mapped controls under SOC 2, ISO/IEC 42001 A.6.2.8, and EU AI Act Article 12).
+- **Scoped-Epoch `kv-seal/v1` LMCache Baseline (`data/stage2_kv_seal_v1_lmcache_bench.json` + `data/stage2b_live_vllm_kv_seal_v1.json`):**
+  - On 4-arm poisoned/stale 4 MiB & 16 MiB KV shards (real `LMCache` backend + Linux Rust `_deadkey_core`): **`KV_SEAL_V1` caught `5/5` attack classes** (`3.04 ms` / `5.29 ms`, `2.96 GiB/s`) vs **`AES-256-GCM` `3/5`**, **`CRC32` `1/5`**, and **`STOCK` `0/5`**. Live 4-turn `vLLM` end-to-end verified `0%` unrelated memory thrash + live `POST /reset_prefix_cache HTTP 200` on policy supersede, 1-bit tamper, and `#5375` async race.
 - **Live `vLLM` & `SGLang` & `llama.cpp` Sealed KV (`deadkey/vllm_sglang_kv.py`, `deadkey-kv-guard`, `deadkey-kv`):**
   - Seals offloaded KV shards with keyed BLAKE2s-128 Merkle MACs bound to bi-temporal `MemoryStore` epochs (`5.68 GB/s` cold / `10.74 GB/s` warm on bare-metal Linux 990 PRO; `7.24 GB/s` Tier B 16T Rust audit on real `1.60 GB` 31B KV file).
-  - **Live `vLLM` parity (`data/phase3b_live_vllm_dkkv_guard_v1.json`, `vllm/vllm-openai:latest`, `Qwen3-8B-AWQ`, Rust `_deadkey_core v0.2.0`):** `67,108,864 B` clean verify in `24.01 ms`; stale memory epoch (`status=-9`, `3.53 ms`) and 1-bit interior tamper (`status=-12`, `25.83 ms`) BOTH failed closed and fired live **`POST /reset_prefix_cache` (`HTTP 200 {"success":true}`)** + `5/5` Ed25519 ledger audit in `0.304 ms`.
-  - **Live `SGLang` parity (`data/phase3a_live_sglang_dkkv_guard_v1.json`, `lmsysorg/sglang:latest`):** Verified stale epoch (`-9`) & 1-bit tamper (`-12`) triggering live **`POST /flush_cache` (`HTTP 200`)** + `5/5` Ed25519 ledger.
+  - **Live `vLLM` (`data/phase3b_live_vllm_dkkv_guard_v1.json`) & `SGLang` (`data/phase3a_live_sglang_dkkv_guard_v1.json`) parity:** Stale memory epoch (`-9`) and 1-bit interior tamper (`-12`) BOTH fail closed and fire live **`POST /reset_prefix_cache`** (vLLM) / **`POST /flush_cache`** (SGLang) (`HTTP 200`) + `5/5` Ed25519 ledger audit.
 
 ---
 
@@ -114,7 +122,7 @@ Evaluated blind one-shot on SHA-sealed Ceiling-Breaker v3.2 (`N=48` per model, `
 ## Silicon-Native Non-Boolean Stack (`DK-v2` 64B Wire + Dynamic Steering + Rust Core)
 
 - **64-Byte Cache-Line Binary IR (`deadkey/epistemic_ir_v2.py`):** Exact 64-byte (`!4sffffQHH16s16s`) zero-English frames encoding Jøsang `(b, d, u, a)`, BLAKE2s `slot_fp`, `ProvenanceLattice` Merkle root, and Split-Conformal threshold `tau`. On a powered `N=100` Dual-GPU 58B relay (`data/` receipts), 64B `DK-v2` frames steering `llama.cpp#33268` hit **`100/100` (`50/50` grounded, `50/50` traps; `15W/0L` vs Solo `p=6.10e-5`, `8W/0L` vs Static Cliff `p=0.00781`)** at `8.14×` smaller wire and `4.41×` faster audit than English peer relays.
-- **Optional Rust Native Core (`rust/deadkey-core`, `rust/deadkeyd`):** Build locally with `maturin build --manifest-path rust/deadkey-py/Cargo.toml --release` or install prebuilt wheels from GitHub Releases. Set `DEADKEY_PURE_PYTHON=1` at any time to force pure-Python stdlib parity (`52+` pytest unit tests pass identically in both modes).
+- **Optional Rust Native Core (`rust/deadkey-core`, `rust/deadkeyd`):** Build locally with `maturin build --manifest-path rust/deadkey-py/Cargo.toml --release` or install prebuilt wheels from GitHub Releases. Set `DEADKEY_PURE_PYTHON=1` at any time to force pure-Python stdlib parity (`56/56` `unittest` cases pass identically in both modes).
 - **Drop-In Ecosystem Integrations:**
   - **11-Tool MCP Server:** `deadkey-mcp --db ./deadkey_memory.db` (configured automatically by `deadkey-init`)
   - **OpenAI / NVIDIA NIM / TRT-LLM / vLLM / SGLang Proxy:** `deadkey-proxy --provider nvidia_nim_local --port 8788` (loopback-locked `NVIDIA_API_KEY` bind guard; emits `X-Deadkey-Gate-Passed`, `X-Deadkey-Wire-Hex`, `X-Deadkey-Audit-Hash`)

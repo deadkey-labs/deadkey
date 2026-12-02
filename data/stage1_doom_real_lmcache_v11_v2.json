@@ -1,0 +1,53 @@
+{
+  "HAS_LMCACHE": true,
+  "admit_ms": 7.6819,
+  "all_6_caught": true,
+  "attacks_a1_a6": {
+    "A1_BITFLIP_AFTER_SEAL": {
+      "caught": true,
+      "code": "MERKLE_MAC_MISMATCH",
+      "elapsed_ms": 4.7618
+    },
+    "A2_LAYOUT_SILENT_DISAGREEMENT": {
+      "caught": true,
+      "code": "LAYOUT_MISMATCH",
+      "elapsed_ms": 2.274
+    },
+    "A3_STALE_GENERATION_REPLAY": {
+      "caught": true,
+      "code": "MODEL_REVISION_MISMATCH",
+      "elapsed_ms": 2.2097
+    },
+    "A4_STEERING_DRIFT": {
+      "caught": true,
+      "code": "STEERING_MISMATCH",
+      "elapsed_ms": 2.256
+    },
+    "A5_ARCH_TWIN_ALIASING": {
+      "caught": true,
+      "code": "MODEL_MISMATCH",
+      "elapsed_ms": 2.3361
+    },
+    "A6_CROSS_EPOCH_REPLAY": {
+      "caught": true,
+      "code": "STALE_SCOPED_EPOCH",
+      "elapsed_ms": 2.3833
+    }
+  },
+  "backend_note": "In-memory stub storage wrapped by real lmcache StorageBackendInterface",
+  "benchmark": "stage1_doom_real_lmcache_v11_v2",
+  "clean_hit_ms": 5.7109,
+  "clean_hit_ok": true,
+  "container_hostname": "5fe4c1e3ee7a",
+  "dsse_envelope_verified": true,
+  "dsse_verify_ms": 2.0528,
+  "host_node": "doom-linux (container)",
+  "isinstance_StorageBackendInterface": true,
+  "lmcache_version": "0.5.7.post1",
+  "payload_bytes": 4194304,
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "python_version": "3.12.3",
+  "receipt_sha256": "4c01bdbd984158d12dc3aee643d9bd263d586f8569e5e6915396a98faa308b04",
+  "timestamp_utc": "2026-12-02T02:52:02Z",
+  "torch_version": "2.14.0+cu130"
+}
