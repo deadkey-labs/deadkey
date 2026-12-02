@@ -17,7 +17,7 @@
   "reward_delta": -0.1285,
   "early_verifiable_pass_rate": 0.0,
   "late_verifiable_pass_rate": 0.008,
-  "out_gguf": "D:\\Models\\GGUF-MTP\\Qwen3-8B-Epistemic-RLVR-GRPO-Q4_K_M.gguf",
+  "out_gguf": "<MODEL_DIR>/model",
   "out_gib": 4.68,
   "steps": [
     {

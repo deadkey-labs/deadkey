@@ -1,0 +1,135 @@
+{
+  "benchmark": "phase3a_live_sglang_dkkv_guard_doom_linux_v1",
+  "timestamp_utc": "2026-12-01T04:45:44.408497+00:00",
+  "elapsed_s": 171.13,
+  "native_backend": {
+    "available": true,
+    "backend": "rust_pyo3",
+    "version": "0.2.0",
+    "simd_caps": "x86_popcnt64",
+    "forced_pure_python": false
+  },
+  "sglang_boot_s": 164.63,
+  "sglang_model": "Qwen/Qwen3-8B-AWQ",
+  "vram_loaded_mib": 10524,
+  "vram_idle_after_mib": 2,
+  "live_chat_sample": "<think>\nOkay, the user wants to confirm that policy_v1 is active in one short sentence. Let me start by understanding the context. They might be working",
+  "seal_1": {
+    "ok": true,
+    "engine": "sglang",
+    "cache_dir": "/tmp/dk_sglang_kv_e4eo2x3c/hicache_offload",
+    "model_id": "Qwen/Qwen3-8B-AWQ",
+    "memory_epoch_hex": "5ef790e2e275cac943de4c7e31f666a7",
+    "shards_sealed": 2,
+    "total_bytes": 67108864,
+    "elapsed_ms": 26.588,
+    "shards": [
+      {
+        "shard": "radix_block_0001.kv",
+        "ok": true,
+        "file_size": 33554432,
+        "merkle_root_hex": "1bb35b97e32c1de4da5e7c0ecefba2ce",
+        "backend": "rust_pyo3"
+      },
+      {
+        "shard": "radix_block_0002.kv",
+        "ok": true,
+        "file_size": 33554432,
+        "merkle_root_hex": "cee00fe6d3fda496721bf3564bc63849",
+        "backend": "rust_pyo3"
+      }
+    ],
+    "audit_entry_hash": "cffb662e5b435204ded1450b21bdb947e083dba7f8bfff7931c91c5ff84428f6"
+  },
+  "verify_clean": {
+    "ok": true,
+    "engine": "sglang",
+    "cache_dir": "/tmp/dk_sglang_kv_e4eo2x3c/hicache_offload",
+    "shards_found": 2,
+    "shards_verified": 2,
+    "shards_failed": 0,
+    "total_bytes_checked": 0,
+    "elapsed_ms": 24.74,
+    "memory_epoch_hex": "5ef790e2e275cac943de4c7e31f666a7",
+    "failed_shards": [],
+    "flush_result": null,
+    "audit_entry_hash": "e0df52305e8fb2c359e51f7cf2b2ff6df964e544971ea8a7fd8b0a05a9c81ca3"
+  },
+  "verify_epoch_stale_live_flush": {
+    "ok": false,
+    "engine": "sglang",
+    "cache_dir": "/tmp/dk_sglang_kv_e4eo2x3c/hicache_offload",
+    "shards_found": 2,
+    "shards_verified": 0,
+    "shards_failed": 2,
+    "total_bytes_checked": 0,
+    "elapsed_ms": 2.52,
+    "memory_epoch_hex": "8dc6706193e023ee08ca73ea855cb89f",
+    "failed_shards": [
+      {
+        "shard": "radix_block_0001.kv",
+        "status_code": -9,
+        "reason": "verification_failed",
+        "first_bad_chunk": -1
+      },
+      {
+        "shard": "radix_block_0002.kv",
+        "status_code": -9,
+        "reason": "verification_failed",
+        "first_bad_chunk": -1
+      }
+    ],
+    "flush_result": {
+      "attempted": true,
+      "flushed": true,
+      "engine": "sglang",
+      "endpoint": "/flush_cache",
+      "http_status": 200,
+      "detail": "Cache flushed.\nPlease check backend logs for more details. (When there are running or waiting requests, the operation will not be performed.)"
+    },
+    "audit_entry_hash": "20ac831a84bc74d23b416c3d0e6c501a9b1972ed4dfdaae5d960d9995fc91655"
+  },
+  "verify_1bit_tamper_live_flush": {
+    "ok": false,
+    "engine": "sglang",
+    "cache_dir": "/tmp/dk_sglang_kv_e4eo2x3c/hicache_offload",
+    "shards_found": 2,
+    "shards_verified": 1,
+    "shards_failed": 1,
+    "total_bytes_checked": 0,
+    "elapsed_ms": 25.955,
+    "memory_epoch_hex": "8dc6706193e023ee08ca73ea855cb89f",
+    "failed_shards": [
+      {
+        "shard": "radix_block_0002.kv",
+        "status_code": -12,
+        "reason": "verification_failed",
+        "first_bad_chunk": 3
+      }
+    ],
+    "flush_result": {
+      "attempted": true,
+      "flushed": true,
+      "engine": "sglang",
+      "endpoint": "/flush_cache",
+      "http_status": 200,
+      "detail": "Cache flushed.\nPlease check backend logs for more details. (When there are running or waiting requests, the operation will not be performed.)"
+    },
+    "audit_entry_hash": "44f6bc12301ce747675fc8c3380896c6c070b83a2d51bfd47bbf508027a5a2a5"
+  },
+  "ed25519_ledger_audit": {
+    "ok": true,
+    "ledger_path": "/tmp/dk_sglang_kv_e4eo2x3c/sglang_kv_audit.jsonl",
+    "entries_checked": 5,
+    "valid_signatures": 5,
+    "chain_head_hash": "44f6bc12301ce747675fc8c3380896c6c070b83a2d51bfd47bbf508027a5a2a5",
+    "signer_key_ids": [
+      "8cba74982a958916"
+    ],
+    "backend": "rust_pyo3",
+    "elapsed_ms": 0.265,
+    "first_bad_seq": null,
+    "errors": []
+  },
+  "receipt_sha256": "07435c26ac4abf9b00dc90a1420febb8b55a38d9d65e141f606aa86da11b904c"
+}

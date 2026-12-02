@@ -1,0 +1,103 @@
+{
+  "schema": "deadkey.stage2_kv_seal_v1_lmcache_bench.v1",
+  "timestamp_utc": "2026-12-01T23:31:12.606418+00:00",
+  "host": "3901b385204d",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "gpu_status": "NVIDIA GeForce RTX 4080 Laptop GPU, 4 MiB, 12282 MiB",
+  "lmcache_installed": true,
+  "aesgcm_installed": true,
+  "iterations_per_shard_size": 25,
+  "elapsed_s": 0.623,
+  "arms": [
+    {
+      "arm": "STOCK_UNPROTECTED",
+      "clean_4mib_median_ms": 0.0001,
+      "clean_4mib_p95_ms": 0.001,
+      "clean_16mib_median_ms": 0.0001,
+      "clean_16mib_p95_ms": 0.0004,
+      "clean_16mib_gb_s": 156250.0,
+      "attacks_caught": {
+        "silent_1bit_tamper": false,
+        "forged_tag_poisoning": false,
+        "cross_tenant_replay": false,
+        "stale_scoped_epoch": false,
+        "async_race_5375": false
+      },
+      "unrelated_memory_zero_thrash": true,
+      "attacks_caught_count": 0,
+      "attacks_total": 5
+    },
+    {
+      "arm": "CRC32_CHECKSUM",
+      "clean_4mib_median_ms": 0.5142,
+      "clean_4mib_p95_ms": 0.5156,
+      "clean_16mib_median_ms": 2.0576,
+      "clean_16mib_p95_ms": 2.2056,
+      "clean_16mib_gb_s": 7.59,
+      "attacks_caught": {
+        "silent_1bit_tamper": true,
+        "forged_tag_poisoning": false,
+        "cross_tenant_replay": false,
+        "stale_scoped_epoch": false,
+        "async_race_5375": false
+      },
+      "unrelated_memory_zero_thrash": true,
+      "attacks_caught_count": 1,
+      "attacks_total": 5
+    },
+    {
+      "arm": "AES_256_GCM",
+      "crypto_backend": "AES-256-GCM",
+      "clean_4mib_median_ms": 0.6785,
+      "clean_4mib_p95_ms": 0.7108,
+      "clean_16mib_median_ms": 3.6041,
+      "clean_16mib_p95_ms": 3.8036,
+      "clean_16mib_gb_s": 4.34,
+      "attacks_caught": {
+        "silent_1bit_tamper": true,
+        "forged_tag_poisoning": true,
+        "cross_tenant_replay": true,
+        "stale_scoped_epoch": false,
+        "async_race_5375": false
+      },
+      "unrelated_memory_zero_thrash": true,
+      "attacks_caught_count": 3,
+      "attacks_total": 5
+    },
+    {
+      "arm": "KV_SEAL_V1",
+      "native_rust_ed25519": true,
+      "lmcache_interface_subclass": true,
+      "admit_4mib_ms": 9.4555,
+      "admit_16mib_ms": 23.5381,
+      "clean_4mib_median_ms": 3.0412,
+      "clean_4mib_p95_ms": 4.133,
+      "clean_16mib_median_ms": 5.2876,
+      "clean_16mib_p95_ms": 7.0619,
+      "clean_16mib_gb_s": 2.96,
+      "attacks_caught": {
+        "silent_1bit_tamper": true,
+        "forged_tag_poisoning": true,
+        "cross_tenant_replay": true,
+        "stale_scoped_epoch": true,
+        "async_race_5375": true
+      },
+      "unrelated_memory_zero_thrash": true,
+      "attacks_caught_count": 5,
+      "attacks_total": 5,
+      "backend_stats": {
+        "admitted": 5,
+        "admit_race_rejected": 0,
+        "verified_hits": 51,
+        "rejected_tamper": 2,
+        "rejected_stale_epoch": 1,
+        "rejected_generation_race": 1,
+        "rejected_other": 1
+      },
+      "ed25519_ledger_ok": true,
+      "ed25519_ledger_entries": 5,
+      "ed25519_ledger_verify_ms": 1.1752
+    }
+  ],
+  "receipt_sha256": "22f1fb8a7351995e3976ca848e43aded1e1b2f204b64eca2e18246f86adba237"
+}

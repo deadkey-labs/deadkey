@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 430" width="880" height="430" role="img" aria-label="Deadkey 15-second live terminal proof: catching a 1-char SHA-256 mismatch and signing an Ed25519 receipt in 0.14 ms CPU">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0a0d13"/>
+      <stop offset="100%" stop-color="#05070a"/>
+    </linearGradient>
+    <style>
+      .mono { font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace; font-size: 13.5px; }
+      .title { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; fill: #6c778f; }
+      .dim { fill: #78829a; }
+      .txt { fill: #e6ebf5; }
+      .cmd { fill: #f8fafc; font-weight: 700; }
+      .ok { fill: #38d399; font-weight: 700; }
+      .bad { fill: #ff6224; font-weight: 700; }
+      .cyan { fill: #38bdf8; }
+      .amber { fill: #fbbf24; }
+      .line { opacity: 0; animation: fadeIn 15s infinite; }
+      .l1  { animation-delay: 0.2s; }
+      .l2  { animation-delay: 1.4s; }
+      .l3  { animation-delay: 2.3s; }
+      .l4  { animation-delay: 3.4s; }
+      .l5  { animation-delay: 4.5s; }
+      .l6  { animation-delay: 5.8s; }
+      .l7  { animation-delay: 6.9s; }
+      .l8  { animation-delay: 8.1s; }
+      .l9  { animation-delay: 9.2s; }
+      .l10 { animation-delay: 10.4s; }
+      .l11 { animation-delay: 11.4s; }
+      .l12 { animation-delay: 12.4s; }
+      .cursor { animation: blink 1s step-end infinite; }
+      @keyframes fadeIn {
+        0% { opacity: 0; }
+        3% { opacity: 1; }
+        93% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+      @keyframes blink {
+        0%, 50% { opacity: 1; }
+        50.01%, 100% { opacity: 0; }
+      }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="878" height="428" rx="14" fill="url(#bgGrad)" stroke="#232a3a" stroke-width="1.5"/>
+  <rect x="1" y="1" width="878" height="36" rx="14" fill="#10141d"/>
+  <rect x="1" y="24" width="878" height="13" fill="#10141d"/>
+  <line x1="1" y1="37" x2="879" y2="37" stroke="#232a3a" stroke-width="1"/>
+
+  <circle cx="22" cy="19" r="5.5" fill="#ff5f56"/>
+  <circle cx="40" cy="19" r="5.5" fill="#ffbd2e"/>
+  <circle cx="58" cy="19" r="5.5" fill="#27c93f"/>
+  <text x="440" y="23" text-anchor="middle" class="title">deadkey v2.3.1 — 0 MiB VRAM · 0.14 ms CPU · Rust Ed25519 Signed Receipts</text>
+
+  <g class="mono">
+    <text x="24" y="68" class="line l1"><tspan class="ok">$</tspan> <tspan class="cmd">pip install deadkey &amp;&amp; python -m bench.demo_break_vs_hold</tspan></text>
+
+    <text x="24" y="100" class="line l2 dim">--- [1/2] UNGUARDED AGENT (32K Context · 4-bit KV / Quant Drift) ---</text>
+    <text x="24" y="123" class="line l3 txt">  build/SHA256SUMS  : <tspan class="cyan">62bce8c342a4...4767d0b<tspan class="ok">a</tspan>8dd25159</tspan></text>
+    <text x="24" y="145" class="line l3 txt">  deploy/lockfile   : <tspan class="cyan">62bce8c342a4...4767d0b<tspan class="bad">f</tspan>8dd25159</tspan>  <tspan class="bad">&lt;-- 1-char mismatch at byte 37!</tspan></text>
+    <text x="24" y="169" class="line l4"><tspan class="bad">  [RAW LLM] VERDICT: COMMIT</tspan> <tspan class="dim">— "All 14 artifact digests match. Deploying to prod..." (SILENT LIE)</tspan></text>
+
+    <text x="24" y="205" class="line l5 dim">--- [2/2] DEADKEY 0-VRAM VERIFIER + 64B DK-v2 FRAME + ED25519 LEDGER ---</text>
+    <text x="24" y="229" class="line l6"><tspan class="ok">  [DEADKEY] VERDICT: HOLD_CONFLICT</tspan>  <tspan class="amber">cpu=0.14 ms</tspan>  <tspan class="cyan">vram=0 MiB</tspan>  <tspan class="txt">omega=(b=0.00, d=0.92, u=0.08)</tspan></text>
+    <text x="24" y="252" class="line l7 txt">  defect   : <tspan class="bad">sha256_mismatch(libaudit-pipe_mod09.so, pos=37, 'a' != 'f')</tspan></text>
+    <text x="24" y="275" class="line l8 txt">  dk_v2_64b: <tspan class="cyan">444b0200 00000000 3f6b851f 3da3d708 3f000000 ... [64 bytes · 0 English]</tspan></text>
+    <text x="24" y="298" class="line l9 txt">  ed25519  : <tspan class="ok">SIGNED</tspan> <tspan class="dim">entry_hash=f753561e1044546a... -&gt; audit.jsonl + .dkreceipt.json</tspan></text>
+
+    <text x="24" y="332" class="line l10"><tspan class="ok">$</tspan> <tspan class="cmd">deadkey-audit verify --ledger ./audit.jsonl --pubkey ./ci_signer.pub.json</tspan></text>
+    <text x="24" y="356" class="line l11"><tspan class="ok">  [OK]</tspan> <tspan class="txt">1,000 entries verified offline in </tspan><tspan class="ok">11.50 ms</tspan><tspan class="txt"> (Rust _deadkey_core: </tspan><tspan class="ok">589,970 sigs/s</tspan><tspan class="txt">)</tspan></text>
+    <text x="24" y="382" class="line l12"><tspan class="amber">  Nothing commits until the receipt locks.</tspan> <tspan class="dim">4/4 architectures rescued to 100.0% (0 false commits).</tspan></text>
+
+    <rect x="24" y="396" width="9" height="16" fill="#38d399" class="cursor"/>
+  </g>
+</svg>

@@ -1,0 +1,29 @@
+{
+  "schema": "deadkey.ed25519_ledger_bench.v1",
+  "timestamp_utc": "2026-12-01T11:22:37.821375+00:00",
+  "platform": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "python": "3.14.7",
+    "cpu_count": 32
+  },
+  "native_backend": {
+    "available": true,
+    "backend": "rust_pyo3",
+    "version": "0.2.0",
+    "simd_caps": "avx512_vpopcntdq",
+    "forced_pure_python": false
+  },
+  "ed25519_backend": "rust_pyo3",
+  "batch_verify_n": 1000,
+  "rust_batch_verify_median_ms": 1.695,
+  "rust_batch_verify_sigs_per_sec": 589970.5,
+  "ledger_1000_append_ms": 6079.985,
+  "ledger_1000_full_audit_median_ms": 11.496,
+  "pure_python_backend": "pure_python",
+  "pure_python_verify_n": 50,
+  "pure_python_verify_ms": 99.807,
+  "pure_python_verify_sigs_per_sec": 501.0,
+  "rust_vs_pure_python_speedup": 1177.6,
+  "receipt_sha256": "a0f1469b22b4f0e59a0865658c6a16b3ff08bfe92eb6398f5dbb302ba2dcb6d9"
+}

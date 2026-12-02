@@ -65,6 +65,16 @@ from .commit_ledger import (
 )
 from .dynamic_steering import DualGpuDynamicSteerer, SteeringDecision, witness_frames_udp
 from .hdc_index import BitwiseHDCIndex, encode_text_hv, hamming_similarity
+from .kv_seal import (
+    KvSealCheckResult,
+    KvSealEngine,
+    KvSealEnvelope,
+    KvSealLMCacheBackend,
+    ScopeContext,
+    compute_scoped_epoch,
+    compute_scoped_epoch_from_store,
+    keyed_blake2s_merkle_root,
+)
 from .lab_leases import LabLeaseLedger
 from .memory_store import MemoryStore
 from .repo_compiler import compile_repo, query_repo_hybrid
@@ -90,7 +100,7 @@ from .vllm_sglang_kv import (
     flush_engine_prefix_cache,
 )
 
-__version__ = "2.3.0"
+__version__ = "2.3.1"
 
 EXPERIMENTAL_EXPORTS = (
     "QuorumSession",
@@ -116,6 +126,10 @@ __all__ = [
     "EpistemicOpinion",
     "EvidenceReceipt",
     "KvGuardAuditReport",
+    "KvSealCheckResult",
+    "KvSealEngine",
+    "KvSealEnvelope",
+    "KvSealLMCacheBackend",
     "LabLeaseLedger",
     "LatchEvaluation",
     "LedgerAuditResult",
@@ -123,6 +137,7 @@ __all__ = [
     "ProvenanceLattice",
     "QuorumSession",
     "QuorumWitnessLedger",
+    "ScopeContext",
     "SemanticEpistemicCritic",
     "SteeringDecision",
     "TurnLane",
@@ -131,6 +146,8 @@ __all__ = [
     "build_frame_v2",
     "compile_repo",
     "compute_key_id",
+    "compute_scoped_epoch",
+    "compute_scoped_epoch_from_store",
     "compute_witness_pin_mac",
     "conflict_score",
     "correlated_fuse",
@@ -150,6 +167,7 @@ __all__ = [
     "fuse_many",
     "fuse_quorum_frames",
     "hamming_similarity",
+    "keyed_blake2s_merkle_root",
     "memory_epoch_fingerprint",
     "model_fingerprint",
     "native_available",

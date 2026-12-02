@@ -1,0 +1,63 @@
+{
+  "schema": "deadkey.stage2b_live_vllm_kv_seal.v1",
+  "timestamp_utc": "2026-12-02T00:28:45.816714+00:00",
+  "host": "doom-linux (RTX 4080 Laptop 12 GB)",
+  "vllm_image_digest": "vllm/vllm-openai@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1",
+  "model_id": "Qwen/Qwen3-8B-AWQ",
+  "native_rust_info": {
+    "available": true,
+    "backend": "rust_pyo3",
+    "version": "0.2.0",
+    "simd_caps": "x86_popcnt64",
+    "forced_pure_python": false
+  },
+  "vllm_boot_s": 28.01,
+  "vram_loaded_mib": 9474,
+  "vram_idle_after_mib": 2,
+  "turns": {
+    "turn1_admit_v1": {
+      "reply": "900",
+      "has_900": true,
+      "ms": 72.87
+    },
+    "turn2_unrelated_mutation_zero_thrash": {
+      "kv_hit": true,
+      "resets": 0,
+      "reply": "900",
+      "has_900": true,
+      "ms": 70.43
+    },
+    "turn3_stale_scoped_epoch": {
+      "stale_rejected": true,
+      "flush_http_status": 200,
+      "flush_endpoint": "/reset_prefix_cache",
+      "post_reset_clean_verify": true,
+      "reply": "300",
+      "has_300": true,
+      "ms": 67.53
+    },
+    "turn4_tamper_and_race_recovery": {
+      "tamper_rejected": true,
+      "async_race_rejected": true,
+      "flush_http_status": 200,
+      "post_recovery_clean_verify": true,
+      "reply": "300",
+      "has_300": true,
+      "ms": 62.33
+    }
+  },
+  "kv_seal_stats": {
+    "admitted": 4,
+    "admit_race_rejected": 0,
+    "verified_hits": 4,
+    "rejected_tamper": 1,
+    "rejected_stale_epoch": 1,
+    "rejected_generation_race": 1,
+    "rejected_other": 0
+  },
+  "ed25519_ledger_ok": true,
+  "ed25519_ledger_entries": 3,
+  "ed25519_ledger_verify_ms": 0.3303,
+  "elapsed_s": 34.32,
+  "receipt_sha256": "4250ac598b80a77ca01116897f61fdd97e4855b6fe0db0c293548d92aa4d6f50"
+}

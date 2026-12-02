@@ -1,0 +1,135 @@
+{
+  "benchmark": "phase3b_live_vllm_dkkv_guard_linux_v1",
+  "timestamp_utc": "2026-12-01T11:53:27.631922+00:00",
+  "elapsed_s": 32.13,
+  "native_backend": {
+    "available": true,
+    "backend": "rust_pyo3",
+    "version": "0.2.0",
+    "simd_caps": "x86_popcnt64",
+    "forced_pure_python": false
+  },
+  "vllm_boot_s": 26.02,
+  "vllm_model": "Qwen/Qwen3-8B-AWQ",
+  "vram_loaded_mib": 9474,
+  "vram_idle_after_mib": 2,
+  "live_chat_sample": "Policy_v1 is currently active.",
+  "seal_1": {
+    "ok": true,
+    "engine": "vllm",
+    "cache_dir": "/tmp/dk_vllm_kv_5bqs6j1k/lmcache_offload",
+    "model_id": "Qwen/Qwen3-8B-AWQ",
+    "memory_epoch_hex": "67512e9b325f28e30ec36dccb812a6b5",
+    "shards_sealed": 2,
+    "total_bytes": 67108864,
+    "elapsed_ms": 26.448,
+    "shards": [
+      {
+        "shard": "apc_shard_0001.lmcache",
+        "ok": true,
+        "file_size": 33554432,
+        "merkle_root_hex": "49bd1621c1d9e88592f4fc749011d53c",
+        "backend": "rust_pyo3"
+      },
+      {
+        "shard": "apc_shard_0002.lmcache",
+        "ok": true,
+        "file_size": 33554432,
+        "merkle_root_hex": "897406a9adb5829f7f66f4d165e3d684",
+        "backend": "rust_pyo3"
+      }
+    ],
+    "audit_entry_hash": "88ccc8e37f3dee078d5ac477f6cebb2b89b452aa1101723b974aa4431310cd62"
+  },
+  "verify_clean": {
+    "ok": true,
+    "engine": "vllm",
+    "cache_dir": "/tmp/dk_vllm_kv_5bqs6j1k/lmcache_offload",
+    "shards_found": 2,
+    "shards_verified": 2,
+    "shards_failed": 0,
+    "total_bytes_checked": 67108864,
+    "elapsed_ms": 24.005,
+    "memory_epoch_hex": "67512e9b325f28e30ec36dccb812a6b5",
+    "failed_shards": [],
+    "flush_result": null,
+    "audit_entry_hash": "e9ed41916e145a612fec295dad61068a97fcda7cd3de69605302990acd240d53"
+  },
+  "verify_epoch_stale_live_reset": {
+    "ok": false,
+    "engine": "vllm",
+    "cache_dir": "/tmp/dk_vllm_kv_5bqs6j1k/lmcache_offload",
+    "shards_found": 2,
+    "shards_verified": 0,
+    "shards_failed": 2,
+    "total_bytes_checked": 0,
+    "elapsed_ms": 3.53,
+    "memory_epoch_hex": "d2428b54e95952e81f80599de7f82b3c",
+    "failed_shards": [
+      {
+        "shard": "apc_shard_0001.lmcache",
+        "status_code": -9,
+        "reason": "memory_epoch_stale",
+        "first_bad_chunk": -1
+      },
+      {
+        "shard": "apc_shard_0002.lmcache",
+        "status_code": -9,
+        "reason": "memory_epoch_stale",
+        "first_bad_chunk": -1
+      }
+    ],
+    "flush_result": {
+      "attempted": true,
+      "flushed": true,
+      "engine": "vllm",
+      "endpoint": "/reset_prefix_cache",
+      "http_status": 200,
+      "detail": "{\"success\":true}"
+    },
+    "audit_entry_hash": "b0ea18700a6a2dc1b8aab8c08cd76cc1c8a80afd82e97551a6fc0e96804523df"
+  },
+  "verify_1bit_tamper_live_reset": {
+    "ok": false,
+    "engine": "vllm",
+    "cache_dir": "/tmp/dk_vllm_kv_5bqs6j1k/lmcache_offload",
+    "shards_found": 2,
+    "shards_verified": 1,
+    "shards_failed": 1,
+    "total_bytes_checked": 62914560,
+    "elapsed_ms": 25.827,
+    "memory_epoch_hex": "d2428b54e95952e81f80599de7f82b3c",
+    "failed_shards": [
+      {
+        "shard": "apc_shard_0002.lmcache",
+        "status_code": -12,
+        "reason": "chunk_merkle_tamper",
+        "first_bad_chunk": 3
+      }
+    ],
+    "flush_result": {
+      "attempted": true,
+      "flushed": true,
+      "engine": "vllm",
+      "endpoint": "/reset_prefix_cache",
+      "http_status": 200,
+      "detail": "{\"success\":true}"
+    },
+    "audit_entry_hash": "4b16bf4025a7080f02210689ffb39dc1a4e13246d8441288ec9e0c26ed72fe07"
+  },
+  "ed25519_ledger_audit": {
+    "ok": true,
+    "ledger_path": "/tmp/dk_vllm_kv_5bqs6j1k/vllm_kv_audit.jsonl",
+    "entries_checked": 5,
+    "valid_signatures": 5,
+    "chain_head_hash": "4b16bf4025a7080f02210689ffb39dc1a4e13246d8441288ec9e0c26ed72fe07",
+    "signer_key_ids": [
+      "3aa9345d7f333a64"
+    ],
+    "backend": "rust_pyo3",
+    "elapsed_ms": 0.304,
+    "first_bad_seq": null,
+    "errors": []
+  },
+  "receipt_sha256": "60f1cf384d2a128151389c2c029ab890ba13fc0966cf86aa90190840caa54fc9"
+}
