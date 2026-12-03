@@ -1,0 +1,176 @@
+{
+  "benchmark": "associative_brain_c1_c3_hardening_v1",
+  "sanitized_for_public": true,
+  "source_receipt_sha256": "9b8d8a14cb2c14254748b34c74d5f9de60dbd0379d2efdd34d3491e44cd14a50",
+  "timestamp_utc": "2026-12-02T10:00:22Z",
+  "python_version": "3.14.7",
+  "read_only_source_dbs": true,
+  "vram_used_mib": 0.0,
+  "elapsed_s": 0.274,
+  "all_gates_pass": true,
+  "gates": {
+    "G1_adversarial_unit_controls_pass": true,
+    "G2_c1_prose_storm_eliminated_antigravity": true,
+    "G3_c1_prose_storm_eliminated_arthur": true,
+    "G4_c3_zero_mirror_and_chain_duplicates": true,
+    "G5_sf_a2a9f13896_lux_fp_eliminated": true,
+    "G6_3hop_p99_under_5ms_both_dbs": true
+  },
+  "adversarial_unit_controls": {
+    "hardened_c1_count": 1,
+    "hardened_c3_count": 2,
+    "hardened_c3_targets": [
+      "EC-CAUSAL-DER",
+      "SF-DER-1"
+    ],
+    "hardening_stats": {
+      "c3_collapsed_duplicates": 3,
+      "c3_dropped_self_mirrors": 1,
+      "c3_dropped_superseded_mirrors": 1,
+      "c3_filtered_weak_lexical": 1,
+      "c3_raw_candidates": 8,
+      "dedup_c3": true,
+      "min_lexical_anchors": 3,
+      "min_lexical_idf": 0.0,
+      "typed_c1_only": true
+    },
+    "legacy_c1_count": 4,
+    "legacy_c3_count": 8,
+    "passed": true
+  },
+  "databases": {
+    "workspace_engineering_db": {
+      "before_v10": {
+        "mode": "legacy_v10",
+        "real_records_loaded": 112,
+        "real_superseded_in_db": 4,
+        "used_simulated_correction_probe": false,
+        "c1_direct_conflicts": 152,
+        "c3_total_alerts": 17,
+        "c3_alerts_per_correction": 4.25,
+        "c3_duplicate_by_claim_id": 6,
+        "c3_duplicate_by_mirror_group": 7,
+        "known_lexical_fp_present": true,
+        "lineage_links_built": 226,
+        "degree_stats": {
+          "max_degree": 37,
+          "mean_degree": 11.43,
+          "under_20_bar": true
+        },
+        "detector_elapsed_ms": 0.6736,
+        "spreading_p50_ms": 0.8242,
+        "spreading_p99_ms": 1.3064,
+        "hardening_stats": {
+          "c3_collapsed_duplicates": 0,
+          "c3_dropped_self_mirrors": 0,
+          "c3_dropped_superseded_mirrors": 0,
+          "c3_filtered_weak_lexical": 0,
+          "c3_raw_candidates": 17,
+          "dedup_c3": false,
+          "min_lexical_anchors": 2,
+          "min_lexical_idf": 0.0,
+          "typed_c1_only": false
+        }
+      },
+      "after_v11": {
+        "mode": "hardened_v11",
+        "real_records_loaded": 112,
+        "real_superseded_in_db": 4,
+        "used_simulated_correction_probe": false,
+        "c1_direct_conflicts": 0,
+        "c3_total_alerts": 1,
+        "c3_alerts_per_correction": 0.25,
+        "c3_duplicate_by_claim_id": 0,
+        "c3_duplicate_by_mirror_group": 0,
+        "known_lexical_fp_present": false,
+        "lineage_links_built": 116,
+        "degree_stats": {
+          "max_degree": 22,
+          "mean_degree": 8.4,
+          "under_20_bar": true
+        },
+        "detector_elapsed_ms": 0.2265,
+        "spreading_p50_ms": 0.5154,
+        "spreading_p99_ms": 0.9236,
+        "hardening_stats": {
+          "c3_collapsed_duplicates": 1,
+          "c3_dropped_self_mirrors": 2,
+          "c3_dropped_superseded_mirrors": 2,
+          "c3_filtered_weak_lexical": 5,
+          "c3_raw_candidates": 11,
+          "dedup_c3": true,
+          "min_lexical_anchors": 3,
+          "min_lexical_idf": 0.0,
+          "typed_c1_only": true
+        }
+      }
+    },
+    "operator_agent_db": {
+      "before_v10": {
+        "mode": "legacy_v10",
+        "real_records_loaded": 122,
+        "real_superseded_in_db": 0,
+        "used_simulated_correction_probe": true,
+        "c1_direct_conflicts": 79,
+        "c3_total_alerts": 10,
+        "c3_alerts_per_correction": 3.33,
+        "c3_duplicate_by_claim_id": 1,
+        "c3_duplicate_by_mirror_group": 1,
+        "known_lexical_fp_present": false,
+        "lineage_links_built": 120,
+        "degree_stats": {
+          "max_degree": 34,
+          "mean_degree": 10.2,
+          "under_20_bar": true
+        },
+        "detector_elapsed_ms": 0.4523,
+        "spreading_p50_ms": 0.6325,
+        "spreading_p99_ms": 1.0346,
+        "hardening_stats": {
+          "c3_collapsed_duplicates": 0,
+          "c3_dropped_self_mirrors": 0,
+          "c3_dropped_superseded_mirrors": 0,
+          "c3_filtered_weak_lexical": 0,
+          "c3_raw_candidates": 10,
+          "dedup_c3": false,
+          "min_lexical_anchors": 2,
+          "min_lexical_idf": 0.0,
+          "typed_c1_only": false
+        }
+      },
+      "after_v11": {
+        "mode": "hardened_v11",
+        "real_records_loaded": 122,
+        "real_superseded_in_db": 0,
+        "used_simulated_correction_probe": true,
+        "c1_direct_conflicts": 0,
+        "c3_total_alerts": 1,
+        "c3_alerts_per_correction": 0.33,
+        "c3_duplicate_by_claim_id": 0,
+        "c3_duplicate_by_mirror_group": 0,
+        "known_lexical_fp_present": false,
+        "lineage_links_built": 80,
+        "degree_stats": {
+          "max_degree": 23,
+          "mean_degree": 8.37,
+          "under_20_bar": true
+        },
+        "detector_elapsed_ms": 0.1906,
+        "spreading_p50_ms": 0.4733,
+        "spreading_p99_ms": 0.7815,
+        "hardening_stats": {
+          "c3_collapsed_duplicates": 0,
+          "c3_dropped_self_mirrors": 0,
+          "c3_dropped_superseded_mirrors": 0,
+          "c3_filtered_weak_lexical": 6,
+          "c3_raw_candidates": 7,
+          "dedup_c3": true,
+          "min_lexical_anchors": 3,
+          "min_lexical_idf": 0.0,
+          "typed_c1_only": true
+        }
+      }
+    }
+  },
+  "sanitized_sha256": "02507eb41163ed279c525e97f8c2b0e7560dc340fc63c6b6fc25a8dd61d45f8f"
+}

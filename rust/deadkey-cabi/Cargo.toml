@@ -1,0 +1,12 @@
+[package]
+name = "deadkey-cabi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Single-source C ABI shared library exporting deadkey-core (DK-v2 64B, BLAKE2s-128, Ed25519) for C/C++/HUD/FFI consumers"
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+deadkey-core = { path = "../deadkey-core" }

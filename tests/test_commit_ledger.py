@@ -79,8 +79,8 @@ RFC8032_VECTORS = [
 
 
 class TestEd25519CommitLedger(unittest.TestCase):
-    def test_00_version_240(self) -> None:
-        self.assertEqual(__version__, "2.4.0")
+    def test_00_version_250(self) -> None:
+        self.assertEqual(__version__, "2.5.0")
 
     def test_01_rfc8032_vectors_dual_backend_parity(self) -> None:
         for name, seed, expected_pk, msg, expected_sig in RFC8032_VECTORS:

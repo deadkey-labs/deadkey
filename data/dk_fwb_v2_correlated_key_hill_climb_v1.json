@@ -1,0 +1,175 @@
+{
+  "all_gates_pass": true,
+  "benchmark": "dk_fwb_v2_correlated_key_hill_climb_v1",
+  "device": "NVIDIA GeForce RTX 5090",
+  "elapsed_s": 14.046,
+  "g2_exact_unlearning_on_lifted_keys": {
+    "N": 128,
+    "deleted_cos_after": -0.05102,
+    "deleted_cos_before": 0.99208,
+    "fp64_ms": 14.281,
+    "fp64_rel_frobenius_err": 1.989081391838962e-13,
+    "rank": 16
+  },
+  "g3_free_surprise_auroc": {
+    "unknown_key_ood": {
+      "iqr": 0.0,
+      "median": 1.0,
+      "values": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "value_contradiction": {
+      "iqr": 0.0,
+      "median": 1.0,
+      "values": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "g4_t1_uncorrelated_N1024": {
+    "iqr": 0.0,
+    "median": 1.0,
+    "values": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "gates": {
+    "G1_L1_rank16_N64_ge_95pct_at_4mib": true,
+    "G2_fp64_sherman_morrison_le_1e12": true,
+    "G3_free_surprise_auroc_ge_0p99_both": true,
+    "G4_T1_N1024_no_regression_ge_99pct": true
+  },
+  "l1_correlated_key_sweep": {
+    "L1_rank16_N128_clean": {
+      "v1_linear_delta_4mib": {
+        "iqr": 0.03906,
+        "median": 0.24219,
+        "values": [
+          0.24219,
+          0.26562,
+          0.22656
+        ]
+      },
+      "v2_atlas_deg2_poly_4mib": {
+        "iqr": 0.02344,
+        "median": 0.94531,
+        "values": [
+          0.95312,
+          0.94531,
+          0.92969
+        ]
+      },
+      "v2_atlas_poly_diag_ia_4p004mib": {
+        "iqr": 0.05469,
+        "median": 0.86719,
+        "values": [
+          0.91406,
+          0.85938,
+          0.86719
+        ]
+      },
+      "v2_atlas_poly_ridge_ref": {
+        "iqr": 0.0,
+        "median": 1.0,
+        "values": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "v2_diag_ia_ms": 19.94,
+      "v2_poly_ms": 15.65
+    },
+    "L1_rank16_N64_clean": {
+      "v1_linear_delta_4mib": {
+        "iqr": 0.01562,
+        "median": 0.45312,
+        "values": [
+          0.45312,
+          0.45312,
+          0.46875
+        ]
+      },
+      "v2_atlas_deg2_poly_4mib": {
+        "iqr": 0.0,
+        "median": 1.0,
+        "values": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "v2_atlas_poly_diag_ia_4p004mib": {
+        "iqr": 0.01562,
+        "median": 0.98438,
+        "values": [
+          1.0,
+          0.98438,
+          0.98438
+        ]
+      },
+      "v2_atlas_poly_ridge_ref": {
+        "iqr": 0.0,
+        "median": 1.0,
+        "values": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "v2_diag_ia_ms": 10.33,
+      "v2_poly_ms": 8.16
+    },
+    "L1_rank16_N64_noisy_s0p05": {
+      "v1_linear_delta_4mib": {
+        "iqr": 0.03125,
+        "median": 0.4375,
+        "values": [
+          0.46875,
+          0.4375,
+          0.4375
+        ]
+      },
+      "v2_atlas_deg2_poly_4mib": {
+        "iqr": 0.01562,
+        "median": 0.98438,
+        "values": [
+          0.98438,
+          0.98438,
+          0.96875
+        ]
+      },
+      "v2_atlas_poly_diag_ia_4p004mib": {
+        "iqr": 0.0625,
+        "median": 0.89062,
+        "values": [
+          0.89062,
+          0.9375,
+          0.875
+        ]
+      },
+      "v2_atlas_poly_ridge_ref": {
+        "iqr": 0.03125,
+        "median": 1.0,
+        "values": [
+          1.0,
+          1.0,
+          0.96875
+        ]
+      },
+      "v2_diag_ia_ms": 10.12,
+      "v2_poly_ms": 7.9
+    }
+  },
+  "peak_vram_mib": 133.28,
+  "receipt_sha256": "55a9c1bd2ed4473f6fbfe953f032d22293dd58bbd0d2fb1ea74c8a4f07a2ccd6",
+  "state_bytes_budget": 4194304,
+  "timestamp_utc": "2026-12-02T11:03:22Z"
+}

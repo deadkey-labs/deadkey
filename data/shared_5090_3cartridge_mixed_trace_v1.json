@@ -1,0 +1,186 @@
+{
+  "all_gates_pass": true,
+  "boot_s": 8.16,
+  "dsse_verify_deadkey": {
+    "backend": "rust_pyo3",
+    "elapsed_ms": 0.1553,
+    "ok": true
+  },
+  "dsse_verify_openssl": {
+    "available": true,
+    "openssl_version": "OpenSSL 3.5.7 9 Jun 2026 (Library: OpenSSL 3.5.7 9 Jun 2026)",
+    "output": "Signature Verified Successfully",
+    "verified": true
+  },
+  "elapsed_s": 18.57,
+  "engine": "llama.cpp b12909-cu135 (-np 3 -c 24576 -fa on --spec-type draft-mtp)",
+  "gates": {
+    "G1_all_3_cartridges_isolated_exact_match": true,
+    "G2_arthur_c3_staleness_caught_live": true,
+    "G3_selective_evict_zero_unrelated_thrash": true,
+    "G4_cross_cartridge_secret_salt_blocked": true,
+    "G5_vram_returned_to_zero_idle": true
+  },
+  "model": "Gemma-4-31B-NVFP4 + Assistant MTP Q8_0",
+  "phase_a_isolated_absolute_ttft_ms": {
+    "arthur_3p5k": {
+      "cold_ms": 1055.02,
+      "kv_seal_4mib_verify_ms": 2.561,
+      "prompt_tokens": 4128,
+      "reference_output": "<|channel>thought\n<channel|>900",
+      "warm_sealed_eff_ms": 225.17,
+      "warm_unchecked_ms": 222.61
+    },
+    "lux": {
+      "cold_ms": 357.75,
+      "kv_seal_4mib_verify_ms": 3.12,
+      "reference_output": "<|channel>thought\n<channel|>```json\n{\n  \"focal_mm\": 50,\n  \"material\": \"obsidian",
+      "warm_sealed_eff_ms": 84.09,
+      "warm_unchecked_ms": 80.97
+    },
+    "voice": {
+      "cold_ms": 122.4,
+      "kv_seal_4mib_verify_ms": 2.613,
+      "warm_sealed_eff_ms": 70.65,
+      "warm_unchecked_ms": 68.04
+    }
+  },
+  "phase_b_mixed_concurrent_load": {
+    "arthur_exact_match_isolated": true,
+    "arthur_mixed_ttft_ms": 478.6,
+    "lux_exact_match_isolated": true,
+    "lux_mixed_ttft_ms": 479.15,
+    "voice_eff_sealed_ttft_p95_ms": 496.19,
+    "voice_max_itl_ms": 121.77,
+    "voice_n_turns": 5,
+    "voice_ttft_p50_ms": 70.46,
+    "voice_ttft_p95_ms": 493.57,
+    "voice_turns": [
+      {
+        "effective_ttft_ms": 496.19,
+        "kv_seal_ms": 2.624,
+        "kv_seal_ok": true,
+        "max_itl_ms": 121.77,
+        "p95_itl_ms": 58.15,
+        "predicted_n": 15,
+        "prompt_n": 75,
+        "slot_id": 0,
+        "text": "<|channel>thought\n<channel|>All systems are healthy and ready for your requests.",
+        "tokens_cached": 89,
+        "total_ms": 834.93,
+        "ttft_ms": 493.57
+      },
+      {
+        "effective_ttft_ms": 470.05,
+        "kv_seal_ms": 2.763,
+        "kv_seal_ok": true,
+        "max_itl_ms": 28.73,
+        "p95_itl_ms": 21.46,
+        "predicted_n": 15,
+        "prompt_n": 75,
+        "slot_id": 0,
+        "text": "<|channel>thought\n<channel|>All systems are healthy and ready for your request.",
+        "tokens_cached": 89,
+        "total_ms": 579.5,
+        "ttft_ms": 467.29
+      },
+      {
+        "effective_ttft_ms": 73.1,
+        "kv_seal_ms": 2.638,
+        "kv_seal_ok": true,
+        "max_itl_ms": 27.21,
+        "p95_itl_ms": 21.03,
+        "predicted_n": 15,
+        "prompt_n": 75,
+        "slot_id": 0,
+        "text": "<|channel>thought\n<channel|>All systems are healthy and ready for your request.",
+        "tokens_cached": 89,
+        "total_ms": 160.87,
+        "ttft_ms": 70.46
+      },
+      {
+        "effective_ttft_ms": 68.18,
+        "kv_seal_ms": 2.601,
+        "kv_seal_ok": true,
+        "max_itl_ms": 25.26,
+        "p95_itl_ms": 20.64,
+        "predicted_n": 15,
+        "prompt_n": 75,
+        "slot_id": 0,
+        "text": "<|channel>thought\n<channel|>All systems are healthy and ready for your instructions.",
+        "tokens_cached": 89,
+        "total_ms": 172.35,
+        "ttft_ms": 65.58
+      },
+      {
+        "effective_ttft_ms": 66.86,
+        "kv_seal_ms": 2.628,
+        "kv_seal_ok": true,
+        "max_itl_ms": 25.25,
+        "p95_itl_ms": 20.79,
+        "predicted_n": 15,
+        "prompt_n": 75,
+        "slot_id": 0,
+        "text": "<|channel>thought\n<channel|>All systems are healthy and ready for your request.",
+        "tokens_cached": 89,
+        "total_ms": 171.85,
+        "ttft_ms": 64.23
+      }
+    ]
+  },
+  "phase_c_live_supersession_and_selective_evict": {
+    "arthur_fresh_output": "<|channel>thought\n<channel|>300",
+    "arthur_fresh_ttft_ms": 729.49,
+    "arthur_kv_seal_decision": "STALE_SCOPED_EPOCH",
+    "associative_brain_c3_flagged_ids": [
+      "EC-6340b7543c"
+    ],
+    "c3_caught_derived_slo": true,
+    "cross_salt_attack_blocked": true,
+    "cross_salt_attack_code": "TENANT_MISMATCH",
+    "lux_post_seal_ok": true,
+    "lux_post_tokens_cached": 72,
+    "lux_post_warm_ttft_ms": 94.56,
+    "new_claim_id": "EC-6f173f3611",
+    "slot1_erase_http": {
+      "body": "{\"id_slot\":1,\"n_erased\":4135}",
+      "elapsed_ms": 11.27,
+      "status": 200
+    },
+    "superseded_claim_id": "EC-fc02350bd9",
+    "unrelated_cartridge_thrash_pct": 0.0,
+    "voice_post_seal_ok": true,
+    "voice_post_tokens_cached": 66,
+    "voice_post_warm_ttft_ms": 312.78
+  },
+  "receipt_sha256": "91628669314fc70801298d5e021de12952a20138e70c8b6fea3eea1c1a5af98d",
+  "schema": "deadkey.shared_5090_3cartridge_mixed_trace.v1",
+  "timestamp_utc": "2026-12-02T11:08:29.886718+00:00",
+  "vram_final_idle": {
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "ok": true,
+    "power_w": 32.45,
+    "temp_c": 36,
+    "vram_free_mib": 32187,
+    "vram_total_mib": 32607,
+    "vram_used_mib": 0
+  },
+  "vram_loaded": {
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "ok": true,
+    "power_w": 62.02,
+    "temp_c": 35,
+    "vram_free_mib": 7014,
+    "vram_total_mib": 32607,
+    "vram_used_mib": 25174
+  },
+  "vram_peak": {
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "ok": true,
+    "power_w": 298.74,
+    "temp_c": 49,
+    "vram_free_mib": 6884,
+    "vram_total_mib": 32607,
+    "vram_used_mib": 25304
+  }
+}

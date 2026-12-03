@@ -1,0 +1,22 @@
+[package]
+name = "deadkey-uniffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "UniFFI 0.33 Kotlin/Android & Swift bindings for single-source Rust deadkey-core (64B DK-v2 + DSSE 1.0 PAE + Ed25519)"
+
+[lib]
+name = "deadkey_uniffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+
+[dependencies]
+deadkey-core = { path = "../deadkey-core" }
+uniffi = { version = "0.33", features = ["cli"] }
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"

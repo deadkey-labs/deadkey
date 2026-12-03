@@ -4,14 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deadkey"
-version = "2.4.0"
-description = "Receipt-Bound Inference, DSSE in-toto v1 Receipts, MCP TOFU Latch & kv-seal/v1.1 Sealed KV — zero-dependency Python 3.10+ stdlib (optional Rust PyO3 core) for offline OpenSSL-verifiable Ed25519 DSSE receipts, Git Tree OID commit latching, pre-execution MCP rug-pull & secret-arg guards, consumer-derived vLLM/LMCache/SGLang KV restore eligibility (layout, weight revision, steering, scoped bi-temporal epoch), and 0-VRAM SQLite bi-temporal memory."
+version = "2.5.0"
+description = "Receipt-Bound Inference, DSSE in-toto v1 + Android StrongBox ES256 Receipts, Revocation-Aware .dkkv, MCP TOFU Latch, Tier-1 DKSLOT Fast-Weight Banks & Single-Source Rust Core (PyO3/C-ABI/UniFFI) — zero-dependency Python 3.10+ stdlib."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
 dependencies = []
 
 [project.optional-dependencies]
+fwb = ["numpy>=1.24"]
 nemo-relay = ["nemo-relay-plugin>=0.11.0"]
 native = ["deadkey-core>=0.2.0"]
 

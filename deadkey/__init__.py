@@ -77,6 +77,7 @@ from .dsse_envelope import (
     verify_git_commit_receipt,
 )
 from .dynamic_steering import DualGpuDynamicSteerer, SteeringDecision, witness_frames_udp
+from .dkslot_fwb import DkSlotFastWeightBank, ShardedDkSlotBank, SurpriseVerdict
 from .hdc_index import BitwiseHDCIndex, encode_text_hv, hamming_similarity
 from .kv_seal import (
     KvSealCheckResult,
@@ -101,6 +102,12 @@ from .mcp_latch import (
 )
 from .memory_store import MemoryStore
 from .repo_compiler import compile_repo, query_repo_hybrid
+from .revocation_dkkv import (
+    FactDependency,
+    KvCompatContract,
+    create_revocation_aware_dkkv,
+    verify_and_restore_dkkv,
+)
 from .sealed_kv import (
     memory_epoch_fingerprint,
     model_fingerprint,
@@ -113,6 +120,7 @@ from .sealed_kv import (
     verify_kv_lazy,
 )
 from .semantic_critic import SemanticEpistemicCritic
+from .strongbox_dsse import verify_dsse_dual, verify_ecdsa_p256_sha256
 from .subsymbolic_verifier import VerificationResult, verify_messages
 from .tool_router import TurnLane
 from .vllm_sglang_kv import (
@@ -123,7 +131,7 @@ from .vllm_sglang_kv import (
     flush_engine_prefix_cache,
 )
 
-__version__ = "2.4.0"
+__version__ = "2.5.0"
 
 EXPERIMENTAL_EXPORTS = (
     "QuorumSession",
@@ -145,6 +153,7 @@ __all__ = [
     "BitwiseHDCIndex",
     "CommitLedger",
     "ConformalEpistemicCalibrator",
+    "DkSlotFastWeightBank",
     "DualGpuDynamicSteerer",
     "DynamoVllmKvGuard",
     "Ed25519Keypair",
@@ -153,6 +162,8 @@ __all__ = [
     "EpistemicFrameV2",
     "EpistemicOpinion",
     "EvidenceReceipt",
+    "FactDependency",
+    "KvCompatContract",
     "KvGuardAuditReport",
     "KvSealCheckResult",
     "KvSealEngine",
@@ -170,7 +181,9 @@ __all__ = [
     "QuorumWitnessLedger",
     "ScopeContext",
     "SemanticEpistemicCritic",
+    "ShardedDkSlotBank",
     "SteeringDecision",
+    "SurpriseVerdict",
     "ToolSchemaPinStore",
     "TurnLane",
     "VerificationResult",
@@ -188,6 +201,7 @@ __all__ = [
     "correlated_fuse",
     "create_detached_receipt",
     "create_git_commit_receipt",
+    "create_revocation_aware_dkkv",
     "cumulative_fuse",
     "discover_kv_shards",
     "dsse_pae",
@@ -222,8 +236,11 @@ __all__ = [
     "trust_discount",
     "uncertainty_to_cvec_scale",
     "uncertainty_to_sampling_params",
+    "verify_and_restore_dkkv",
     "verify_detached_receipt",
     "verify_dsse",
+    "verify_dsse_dual",
+    "verify_ecdsa_p256_sha256",
     "verify_git_commit_receipt",
     "verify_kv_full",
     "verify_kv_lazy",

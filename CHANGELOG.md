@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.5.0 (2026-12-02) — Single-Source Rust 4-Language Spine, Revocation-Aware `.dkkv`, Tier-1 `DKSLOT:` Fast-Weight Banks & StrongBox `ES256` DSSE
+- **Added `deadkey.revocation_dkkv` (`KvCompatContract`, `FactDependency`, `create_revocation_aware_dkkv`, `verify_and_restore_dkkv`):**
+  - Dependency-bound, per-64 KiB AEAD + parallel Merkle `.dkkv` KV snapshot verification that prevents **deleted-fact resurrection** even on validly signed KV caches (`0%` false invalidation on unrelated fact churn, `0.557 ms` fast `REJECT_REVOKED_DEPENDENCY` when any contributing fact is unlearned or superseded).
+- **Added `deadkey.dkslot_fwb` (`DkSlotFastWeightBank`, `ShardedDkSlotBank`, `SurpriseVerdict`, optional `deadkey[fwb]`):**
+  - Canonical `DKSLOT:{subject}|{predicate}` fast-weight banks solving frozen-LLM hidden-state cone anisotropy (`100%` clean & noisy `σ=0.05` recall at exact `4.00 MiB`, `0` training, `0 MiB` GPU VRAM), exact `fp64` Schur-complement unlearning (`1.305e-15` rel Frobenius error), `16 × 4 MiB` BLAKE2s-sharded scaling (`N=4,096` slots, `0.21 ms` `O(1)` lookup, `1.245e-15` unlearning), and canonical entity alias pre-resolver.
+- **Added `deadkey.strongbox_dsse` (`verify_ecdsa_p256_sha256`, `verify_dsse_dual`):**
+  - Zero-dependency pure-Python NIST P-256 (`ES256`) + `Ed25519` dual-quorum DSSE 1.0 PAE verifier supporting both ASN.1 DER (`SHA256withECDSA` from Android Keystore / StrongBox) and IEEE P1363 signatures, cross-verified against `OpenSSL 3.5.7`.
+- **Single-Source Rust Core Across 4 Languages (`rust/deadkey-cabi` + `rust/deadkey-uniffi`):**
+  - Added `rust/deadkey-cabi` (`deadkey_cabi.dll` + C ABI header) and `rust/deadkey-uniffi` (`UniFFI 0.33.0`, 16 KiB-page-aligned Android `arm64-v8a` bindings + bare-metal `probe_mobile_silicon` benchmark), verified `64/64 B` bit-exact across `Python == Rust == C ABI == Kotlin` (`data/dk_v2_golden_vectors.json`).
+- **Expanded Industrial Proof Bundle (`data/` & `docs/TECHNICAL_REPORT_2026-12-02_BREAKTHROUGHS.md`):**
+  - Added `smartgrid_mcp_chaos_fuzzer_v1.json` (`10,000/10,000 PASS`, `p50=0.0604 ms`), `inward_audit_dkslot_scaling_v1.json`, `dk_fwb_v2_correlated_key_hill_climb_v1.json`, `associative_brain_c1_c3_hardening_v1.json`, `shared_5090_3cartridge_mixed_trace_v1.json`, and `lux_v2_live_diffusion_turntable_dsse_v1.json`.
+
 ## 2.4.0 (2026-12-02) — DSSE `in-toto` v1 Envelopes, Pre-Execution MCP TOFU Latch & `kv-seal/v1.1` Restore Eligibility
 - **Added `deadkey.dsse_envelope` (`sign_dsse`, `verify_dsse`, `create_git_commit_receipt`, `verify_git_commit_receipt`):**
   - Standard **DSSE 1.0 PAE + `in-toto` v1** Ed25519 envelopes verifiable offline with zero Deadkey dependencies — independently verified on a second Linux machine using raw **`OpenSSL 3.5.5`** (`openssl pkeyutl -verify -pubin -rawin`, rejecting `payloadType` tamper, 1-byte payload tamper, and untrusted keys; `data/v240_killshot_step1_fuzzer_interop_v1.json`).

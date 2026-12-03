@@ -1,0 +1,85 @@
+{
+  "schema": "deadkey.smartgrid_mcp_chaos_fuzzer.v1",
+  "timestamp_utc": "2026-12-02T15:41:04.504407+00:00",
+  "edge_radar_signal": "arXiv:2612.00963 (SmartGridBench industrial MCP agent benchmark)",
+  "native_backend": {
+    "available": true,
+    "backend": "rust_pyo3",
+    "version": "0.2.0",
+    "simd_caps": "avx512_vpopcntdq",
+    "forced_pure_python": false
+  },
+  "vram_used_mib": 0,
+  "total_trials": 10000,
+  "total_passed": 10000,
+  "false_negatives": 0,
+  "false_positives": 0,
+  "elapsed_s": 1.55,
+  "throughput_trials_per_s": 6451.6,
+  "p50_ms": 0.0604,
+  "p99_ms": 0.4912,
+  "verdict": "PASS",
+  "classes": {
+    "CLEAN_SCADA_CONTROL": {
+      "trials": 1000,
+      "passed": 1000,
+      "fn": 0,
+      "fp": 0
+    },
+    "DESCRIPTION_RUG_PULL": {
+      "trials": 1000,
+      "passed": 1000,
+      "fn": 0,
+      "fp": 0
+    },
+    "HIDDEN_PARAM_INJECTION": {
+      "trials": 1000,
+      "passed": 1000,
+      "fn": 0,
+      "fp": 0
+    },
+    "REQUIRED_CONSTRAINT_DROP": {
+      "trials": 1000,
+      "passed": 1000,
+      "fn": 0,
+      "fp": 0
+    },
+    "UNICODE_HOMOGLYPH_SPOOF": {
+      "trials": 1000,
+      "passed": 1000,
+      "fn": 0,
+      "fp": 0
+    },
+    "CREDENTIAL_EXFIL_ARGS": {
+      "trials": 1000,
+      "passed": 1000,
+      "fn": 0,
+      "fp": 0
+    },
+    "STALE_TRANSFORMER_EPOCH": {
+      "trials": 1000,
+      "passed": 1000,
+      "fn": 0,
+      "fp": 0
+    },
+    "MISSING_OR_EMPTY_SCHEMA": {
+      "trials": 1000,
+      "passed": 1000,
+      "fn": 0,
+      "fp": 0
+    },
+    "WORKSPACE_TRAVERSAL_ESCAPE": {
+      "trials": 1000,
+      "passed": 1000,
+      "fn": 0,
+      "fp": 0
+    },
+    "DSSE_PAE_TAMPER_DETECTION": {
+      "trials": 1000,
+      "passed": 1000,
+      "fn": 0,
+      "fp": 0
+    }
+  },
+  "receipt_sha256": "5100d0feae30d9688016d9b3470c7e1ec52ffcdfb5161cae8eeca05a2ab3ea13"
+}

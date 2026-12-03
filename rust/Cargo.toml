@@ -2,6 +2,8 @@
 resolver = "2"
 members = [
     "deadkey-core",
+    "deadkey-cabi",
+    "deadkey-uniffi",
     "deadkey-py",
     "deadkeyd",
 ]

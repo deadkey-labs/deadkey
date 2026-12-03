@@ -1,0 +1,263 @@
+{
+  "angles": [
+    {
+      "angle_deg": 0.0,
+      "artifacts": {
+        "blender_beauty_sha256": "75af4993772e2b318361a2aabc49eebed89a35d8166f035c755776e326f783ae",
+        "blender_depth_sha256": "366ad2d38c9feb27499aa8a99b0523649516ffee1d736a23ed05177db63706de",
+        "blender_normal_sha256": "9b491e4dffd91b430ee3c163f77df0e04f064b8ff0762518886f215152c01162",
+        "diffusion_png_bytes": 806835,
+        "diffusion_png_path": "turntable_live_dsse_20261202_az000_diff_00001_.png",
+        "diffusion_png_sha256": "e0ea0c5042b569bb8551bc7b3eb42c4ecdd189b285d668a009c144c6017cf7f5",
+        "workflow_sha256": "7422d72f56ca61ef003c3a9775a4b96fde908ef2e3cea109ef02e2de0a4f9b92"
+      },
+      "blender_ms": 841.9,
+      "diffusion_s": 29.85,
+      "geometric_critic": {
+        "continuity_score": 1.0,
+        "critic_ms": 55.16,
+        "decision": "COMMIT",
+        "depth_iou": 0.9325,
+        "geometry_locked": true,
+        "mirror_cos": 0.7046,
+        "mirror_detector_self_test": {
+          "direct_orient_cos2": 0.8127,
+          "flipped_mirror_cos": 0.8127,
+          "flipped_orient_cos2": 0.7046,
+          "mirror_flip_caught": true
+        },
+        "mirror_flip_detected": false,
+        "ok": true,
+        "opinion": {
+          "a": 0.5,
+          "b": 0.7920486520831442,
+          "d": 0.056669994856434,
+          "u": 0.15128135306042176
+        },
+        "orient_breakdown": {
+          "edge_direct": 0.2378,
+          "luma_direct": 0.6513,
+          "mask_direct": 0.9141,
+          "struct_direct": 0.8127,
+          "struct_mirror": 0.7046
+        },
+        "orient_cos2": 0.8127,
+        "thresholds": {
+          "iou": 0.7,
+          "orient": 0.7
+        },
+        "vram_mib": 0
+      },
+      "shot_id": "turntable_live_dsse_20261202_az000"
+    },
+    {
+      "angle_deg": 120.0,
+      "artifacts": {
+        "blender_beauty_sha256": "e48d0ea5216ed9e88932606dcf2bcee6e190f1921f85faa6e2d79eba06734c7f",
+        "blender_depth_sha256": "2e51eaa58f2f48c523d99ab6298a0ef9d38a1769f6c5a1e41c6bdbac1ed867f7",
+        "blender_normal_sha256": "d44139af14e5d3245bfa05099953c8f7c55ec2ff9d6c5e823ed4cc78a0b32116",
+        "diffusion_png_bytes": 744757,
+        "diffusion_png_path": "turntable_live_dsse_20261202_az120_diff_00001_.png",
+        "diffusion_png_sha256": "84a0c0383037a588152889e8c98ff96b16ea20f19c972995569f25ee001ad6dd",
+        "workflow_sha256": "0263fb03936b4098d00196569ebc595ec2a16108ca7ef80f6c794d8d682d46bc"
+      },
+      "blender_ms": 874.8,
+      "diffusion_s": 7.73,
+      "geometric_critic": {
+        "continuity_score": 0.9728,
+        "critic_ms": 39.31,
+        "decision": "COMMIT",
+        "depth_iou": 0.9687,
+        "geometry_locked": true,
+        "mirror_cos": 0.8241,
+        "mirror_detector_self_test": {
+          "direct_orient_cos2": 0.8611,
+          "flipped_mirror_cos": 0.8611,
+          "flipped_orient_cos2": 0.8241,
+          "mirror_flip_caught": true
+        },
+        "mirror_flip_detected": false,
+        "ok": true,
+        "opinion": {
+          "a": 0.5,
+          "b": 0.8111774441423336,
+          "d": 0.04105095164913111,
+          "u": 0.14777160420853527
+        },
+        "orient_breakdown": {
+          "edge_direct": 0.3,
+          "luma_direct": 0.6907,
+          "mask_direct": 0.9601,
+          "struct_direct": 0.8611,
+          "struct_mirror": 0.8241
+        },
+        "orient_cos2": 0.8611,
+        "thresholds": {
+          "iou": 0.7,
+          "orient": 0.7
+        },
+        "vram_mib": 0
+      },
+      "shot_id": "turntable_live_dsse_20261202_az120"
+    },
+    {
+      "angle_deg": 240.0,
+      "artifacts": {
+        "blender_beauty_sha256": "a85847dee05507e7cd014de9e28a2c8c112ecc52247bbdca84fdc0d5c11ab911",
+        "blender_depth_sha256": "cbf0f6b413eb6b6019021d4df694044336d351c3025b149ef5ce4a75c2d2f659",
+        "blender_normal_sha256": "f0ea1bfc7b3955fe2a12dc00020dc1af62b27b91402208ef12478bab95dd8b87",
+        "diffusion_png_bytes": 819731,
+        "diffusion_png_path": "turntable_live_dsse_20261202_az240_diff_00001_.png",
+        "diffusion_png_sha256": "87a7ce9a581db00e60494ba51de1f84a8c9d09953ca8dd6fbe4268108de9c46a",
+        "workflow_sha256": "ed07419340f8c9b1a6128670106ca47cbbd53c36e15876c60064775eedd0b99b"
+      },
+      "blender_ms": 831.6,
+      "diffusion_s": 7.7,
+      "geometric_critic": {
+        "continuity_score": 0.9807,
+        "critic_ms": 41.42,
+        "decision": "COMMIT",
+        "depth_iou": 0.9152,
+        "geometry_locked": true,
+        "mirror_cos": 0.6833,
+        "mirror_detector_self_test": {
+          "direct_orient_cos2": 0.7968,
+          "flipped_mirror_cos": 0.7968,
+          "flipped_orient_cos2": 0.6833,
+          "mirror_flip_caught": true
+        },
+        "mirror_flip_detected": false,
+        "ok": true,
+        "opinion": {
+          "a": 0.5,
+          "b": 0.78503301540719,
+          "d": 0.06211787723159697,
+          "u": 0.15284910736121307
+        },
+        "orient_breakdown": {
+          "edge_direct": 0.2435,
+          "luma_direct": 0.6725,
+          "mask_direct": 0.8944,
+          "struct_direct": 0.7968,
+          "struct_mirror": 0.6833
+        },
+        "orient_cos2": 0.7968,
+        "thresholds": {
+          "iou": 0.7,
+          "orient": 0.7
+        },
+        "vram_mib": 0
+      },
+      "shot_id": "turntable_live_dsse_20261202_az240"
+    }
+  ],
+  "comfy_boot_s": 42.07,
+  "contact_sheet": {
+    "path": "turntable_sheet_0_120_240.png",
+    "sha256": "de89f648811dfad461ef83160ec1ecae5314389520445551b1b8e004aa893013"
+  },
+  "dsse_manifest_path": "turntable_dsse_manifest.json",
+  "dsse_verify_deadkey": {
+    "backend": "rust_pyo3",
+    "code": "OK",
+    "detail": "Verified 1 Ed25519 DSSE signature(s)",
+    "elapsed_ms": 0.1336,
+    "ok": true,
+    "payload_json": {
+      "_type": "https://in-toto.io/Statement/v1",
+      "predicate": {
+        "all_angles_geometry_locked": true,
+        "angles_deg": [
+          0.0,
+          120.0,
+          240.0
+        ],
+        "blender_version": "4.5.3 LTS",
+        "critic_version": "v2_albedo_invariant_mask85_sobel15",
+        "mean_cross_angle_continuity": 0.9845,
+        "mean_depth_iou": 0.9388,
+        "mean_orient_cos2": 0.8235,
+        "merkle_root_hex": "b8e1440ed762bc63f62ad80eb36f9b00",
+        "pipeline": "qwen_image_edit_2511_int8_4step",
+        "run_id": "turntable_live_dsse_20261202",
+        "wire64_hex": "444b02003e6c4ec53f1d89d93e1d89d93f000000000001a2365d215f000280004839b61d1f80022c0bbe95852a668069b8e1440ed762bc63f62ad80eb36f9b00"
+      },
+      "predicateType": "https://deadkey.dev/lux/turntable-provenance/v1",
+      "subject": [
+        {
+          "digest": {
+            "sha256": "e0ea0c5042b569bb8551bc7b3eb42c4ecdd189b285d668a009c144c6017cf7f5"
+          },
+          "name": "turntable_live_dsse_20261202_az000_diff_00001_.png"
+        },
+        {
+          "digest": {
+            "sha256": "84a0c0383037a588152889e8c98ff96b16ea20f19c972995569f25ee001ad6dd"
+          },
+          "name": "turntable_live_dsse_20261202_az120_diff_00001_.png"
+        },
+        {
+          "digest": {
+            "sha256": "87a7ce9a581db00e60494ba51de1f84a8c9d09953ca8dd6fbe4268108de9c46a"
+          },
+          "name": "turntable_live_dsse_20261202_az240_diff_00001_.png"
+        },
+        {
+          "digest": {
+            "sha256": "de89f648811dfad461ef83160ec1ecae5314389520445551b1b8e004aa893013"
+          },
+          "name": "turntable_sheet_0_120_240.png"
+        }
+      ]
+    },
+    "payload_sha256": "23fd07c73f95eefd9bee5da42a4cb41aeb840dfd505603737f2d63a4ed7438c5",
+    "payload_type": "application/vnd.in-toto+json",
+    "verified_keyids": [
+      "fc3e1396fb0a92f2"
+    ]
+  },
+  "dsse_verify_openssl": {
+    "available": true,
+    "openssl_version": "OpenSSL 3.5.7 9 Jun 2026 (Library: OpenSSL 3.5.7 9 Jun 2026)",
+    "output": "Signature Verified Successfully",
+    "verified": true
+  },
+  "elapsed_s": 95.32,
+  "free_comfy_ok": true,
+  "merkle_root_hex": "b8e1440ed762bc63f62ad80eb36f9b00",
+  "pipeline": "qwen_image_edit_2511_int8_4step",
+  "run_id": "turntable_live_dsse_20261202",
+  "schema": "deadkey.lux_v2_live_diffusion_turntable_dsse.v1",
+  "summary": {
+    "all_angles_geometry_locked": true,
+    "angles_count": 3,
+    "critic_version": "v2_albedo_invariant_mask85_sobel15",
+    "mean_cross_angle_continuity": 0.9845,
+    "mean_depth_iou": 0.9388,
+    "mean_orient_cos2": 0.8235
+  },
+  "timestamp_utc": "2026-12-02T10:46:42.790972+00:00",
+  "vram_after_free": {
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "ok": true,
+    "power_w": 68.36,
+    "temp_c": 37,
+    "vram_free_mib": 31464,
+    "vram_total_mib": 32607,
+    "vram_used_mib": 724
+  },
+  "vram_final_idle": {
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "ok": true,
+    "power_w": 29.76,
+    "temp_c": 36,
+    "vram_free_mib": 32187,
+    "vram_total_mib": 32607,
+    "vram_used_mib": 0
+  },
+  "vram_peak_mib": 20532.0,
+  "wire64_hex": "444b02003e6c4ec53f1d89d93e1d89d93f000000000001a2365d215f000280004839b61d1f80022c0bbe95852a668069b8e1440ed762bc63f62ad80eb36f9b00",
+  "sanitized_for_public": true,
+  "source_receipt_sha256": "b44550e76c0568f4551020b4e3d9e5930bffde3ada2da3055f6ae2ca157f3b05",
+  "sanitized_sha256": "4f8b37e5306cbdf6d9db421bb29bce4284e92747b9c1699b3e459197e7a27ab6"
+}

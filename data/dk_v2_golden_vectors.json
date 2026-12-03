@@ -1,0 +1,263 @@
+{
+  "schema": "deadkey.dk_v2_golden_vectors.v1",
+  "abi_version": 2,
+  "frame_bytes": 64,
+  "datagram_bytes": 512,
+  "wire_struct_format": "!4sffffQHH16s16s",
+  "magic_hex": "444b0200",
+  "endianness": "big_endian_network_order",
+  "conformance_notes": [
+    "All 5 vectors verified bit-identical (64/64 bytes) across Python struct and Rust deadkey-core (_deadkey_core).",
+    "Forwarding/witnessing nodes MUST preserve the 64-byte wire payload verbatim; decoders re-normalizing u = 1 - b - d in float64 must compare float32 fields within 1e-6.",
+    "slot_fingerprint = BLAKE2s-128('DKSLOT:' || namespace || '|' || lower(entity_type) || '|' || entity_key || '|' || predicate)."
+  ],
+  "field_offsets": {
+    "magic": [
+      0,
+      4
+    ],
+    "belief_f32_be": [
+      4,
+      8
+    ],
+    "disbelief_f32_be": [
+      8,
+      12
+    ],
+    "uncertainty_f32_be": [
+      12,
+      16
+    ],
+    "base_rate_f32_be": [
+      16,
+      20
+    ],
+    "timestamp_ms_u64_be": [
+      20,
+      28
+    ],
+    "flags_u16_be": [
+      28,
+      30
+    ],
+    "tau_u16_be": [
+      30,
+      32
+    ],
+    "slot_fp_blake2s128": [
+      32,
+      48
+    ],
+    "merkle_root_blake2s128": [
+      48,
+      64
+    ]
+  },
+  "flag_bits": {
+    "FLAG_HAS_RECEIPT": 1,
+    "FLAG_MERKLE_LOCKED": 2,
+    "FLAG_CONFORMAL_OK": 4,
+    "FLAG_CONFLICT": 8,
+    "FLAG_DECAYED": 16,
+    "FLAG_STEER_ACTIVE": 32,
+    "FLAG_TELEMETRY": 64,
+    "FLAG_QUORUM": 128,
+    "FLAG_VOICE_WAKE": 256
+  },
+  "vectors": [
+    {
+      "id": "DKV2-VEC-01-COMMIT-RECEIPTED",
+      "description": "High-belief grounded claim with Merkle-locked receipt and conformal PASS (u=0.05 <= 0.25 -> scale=0.0).",
+      "inputs": {
+        "belief": 0.9,
+        "disbelief": 0.05,
+        "uncertainty": 0.05,
+        "base_rate": 0.5,
+        "timestamp_ms": 1796210400000,
+        "flags": 7,
+        "conformal_tau": 0.15,
+        "slot_tuple": [
+          "deadkey",
+          "policy",
+          "kv_ttl_seconds",
+          "value"
+        ],
+        "merkle_input_utf8": "deadkey:golden:v2:vec01:kv_ttl=300"
+      },
+      "derived": {
+        "slot_fp_hex": "42cf4b7c6e6cba1371c4c40f21f29d44",
+        "merkle_root_hex": "fb017c0f36ba849721a457962b33e734",
+        "tau_u16": 37683,
+        "tau_decoded": 0.150011,
+        "cvec_scale_u025_smax24": 0.0
+      },
+      "expected_wire64_hex": "444b02003f6666663d4ccccd3d4ccccd3f000000000001a2367b9b000007933342cf4b7c6e6cba1371c4c40f21f29d44fb017c0f36ba849721a457962b33e734",
+      "expected_wire64_sha256": "26bb17ee94148ba38f296e5090412c71b209e3a71af06574aa054b83f2c09744",
+      "verified_backends": [
+        "python_struct",
+        "rust_pyo3",
+        "rust_cabi_dll"
+      ]
+    },
+    {
+      "id": "DKV2-VEC-02-CONFLICT-ESCALATE",
+      "description": "Direct contradiction / forged witness (d=0.85, CONFLICT flag set, tau=-0.25).",
+      "inputs": {
+        "belief": 0.05,
+        "disbelief": 0.85,
+        "uncertainty": 0.1,
+        "base_rate": 0.5,
+        "timestamp_ms": 1796210401234,
+        "flags": 11,
+        "conformal_tau": -0.25,
+        "slot_tuple": [
+          "field_link",
+          "decision",
+          "FL-GOLDEN01",
+          "DENIED"
+        ],
+        "merkle_input_utf8": "FL-GOLDEN01:DENIED:deadbeef01234567:randy_android:1796210401234"
+      },
+      "derived": {
+        "slot_fp_hex": "cd062fe08546840727a0b03038266fa3",
+        "merkle_root_hex": "9bf53ff5a834d53070ae4ab577d57472",
+        "tau_u16": 24576,
+        "tau_decoded": -0.249989,
+        "cvec_scale_u025_smax24": 0.0
+      },
+      "expected_wire64_hex": "444b02003d4ccccd3f59999a3dcccccd3f000000000001a2367b9fd2000b6000cd062fe08546840727a0b03038266fa39bf53ff5a834d53070ae4ab577d57472",
+      "expected_wire64_sha256": "feca23d84de745cba7ebe57003e703a98d8388a35a7516b17429e9933fe03b53",
+      "verified_backends": [
+        "python_struct",
+        "rust_pyo3",
+        "rust_cabi_dll"
+      ]
+    },
+    {
+      "id": "DKV2-VEC-03-VACUOUS-STEER",
+      "description": "Vacuous unreceipted claim (u=1.0, STEER_ACTIVE + DECAYED -> max steering scale 2.4).",
+      "inputs": {
+        "belief": 0.0,
+        "disbelief": 0.0,
+        "uncertainty": 1.0,
+        "base_rate": 0.5,
+        "timestamp_ms": 1796210409999,
+        "flags": 48,
+        "conformal_tau": 0.5,
+        "slot_tuple": [
+          "arthur",
+          "telemetry",
+          "colossus_5090",
+          "temp_c"
+        ],
+        "merkle_input_utf8": "deadkey:golden:v2:vec03:vacuous"
+      },
+      "derived": {
+        "slot_fp_hex": "d42b60ec7c0882bfd57c807d220943d7",
+        "merkle_root_hex": "a351d213b30fe7065f785d240a31afe4",
+        "tau_u16": 49151,
+        "tau_decoded": 0.499992,
+        "cvec_scale_u025_smax24": 2.4
+      },
+      "expected_wire64_hex": "444b020000000000000000003f8000003f000000000001a2367bc20f0030bfffd42b60ec7c0882bfd57c807d220943d7a351d213b30fe7065f785d240a31afe4",
+      "expected_wire64_sha256": "f3ce69bd7c623216eeaa1dfa62b6933f8d11c19ebb8f562cfd398b595f6b1b1e",
+      "verified_backends": [
+        "python_struct",
+        "rust_pyo3",
+        "rust_cabi_dll"
+      ]
+    },
+    {
+      "id": "DKV2-VEC-04-BOUNDARY-TAU-EXTREMES",
+      "description": "Boundary conformal tau=-1.0 (tau_u16=0) and zero timestamp edge case.",
+      "inputs": {
+        "belief": 0.5,
+        "disbelief": 0.25,
+        "uncertainty": 0.25,
+        "base_rate": 0.25,
+        "timestamp_ms": 0,
+        "flags": 511,
+        "conformal_tau": -1.0,
+        "slot_tuple": [
+          "android",
+          "strongbox",
+          "s24_ultra",
+          "dsse_gate"
+        ],
+        "merkle_input_utf8": ""
+      },
+      "derived": {
+        "slot_fp_hex": "63de24171c647cba27684910fa68ad2b",
+        "merkle_root_hex": "64550d6ffe2c0a01a14aba1eade0200c",
+        "tau_u16": 0,
+        "tau_decoded": -1.0,
+        "cvec_scale_u025_smax24": 0.0
+      },
+      "expected_wire64_hex": "444b02003f0000003e8000003e8000003e800000000000000000000001ff000063de24171c647cba27684910fa68ad2b64550d6ffe2c0a01a14aba1eade0200c",
+      "expected_wire64_sha256": "bfddd014886279c972fdd64cb3a140478212457a9cb4f04403d510681aa2c45f",
+      "verified_backends": [
+        "python_struct",
+        "rust_pyo3",
+        "rust_cabi_dll"
+      ]
+    },
+    {
+      "id": "DKV2-VEC-05-BOUNDARY-TAU-MAX",
+      "description": "Boundary conformal tau=+1.0 (tau_u16=65535) and large uint64 timestamp.",
+      "inputs": {
+        "belief": 1.0,
+        "disbelief": 0.0,
+        "uncertainty": 0.0,
+        "base_rate": 1.0,
+        "timestamp_ms": 4102444800000,
+        "flags": 130,
+        "conformal_tau": 1.0,
+        "slot_tuple": [
+          "quorum",
+          "witness",
+          "doom_4080",
+          "kv_root"
+        ],
+        "merkle_input_utf8": "deadkey:golden:v2:vec05:quorum_commit"
+      },
+      "derived": {
+        "slot_fp_hex": "ec7f9b902bbc669bd4a11cc771b1a515",
+        "merkle_root_hex": "d08644a061567442902bfa0e1a6e4946",
+        "tau_u16": 65535,
+        "tau_decoded": 1.0,
+        "cvec_scale_u025_smax24": 0.0
+      },
+      "expected_wire64_hex": "444b02003f80000000000000000000003f800000000003bb2cc3d8000082ffffec7f9b902bbc669bd4a11cc771b1a515d08644a061567442902bfa0e1a6e4946",
+      "expected_wire64_sha256": "01796328dd623d6aeb73484d53cd899b5dcdfda062e1cdb830a8a24f1a425a3a",
+      "verified_backends": [
+        "python_struct",
+        "rust_pyo3",
+        "rust_cabi_dll"
+      ]
+    }
+  ],
+  "fusion_vector_vec01_x_vec02": {
+    "input_a_id": "DKV2-VEC-01-COMMIT-RECEIPTED",
+    "input_b_id": "DKV2-VEC-02-CONFLICT-ESCALATE",
+    "expected_fused_wire64_hex": "444b02003f234f723ea7b9613d0d3dcc3f000000000001a2367b9fd2000f933342cf4b7c6e6cba1371c4c40f21f29d44a85431b37646da4cb76be83807261fc7",
+    "expected_fused_sha256": "1f50a6f844665fdbbe276bd205af33950575facc1758896730b85e739a6de0b3",
+    "cpp_rust_bit_exact": false,
+    "cabi_rust_bit_exact": true
+  },
+  "udp_512b_datagram_vector": {
+    "frame_ids": [
+      "DKV2-VEC-01-COMMIT-RECEIPTED",
+      "DKV2-VEC-02-CONFLICT-ESCALATE",
+      "DKV2-VEC-03-VACUOUS-STEER",
+      "DKV2-VEC-04-BOUNDARY-TAU-EXTREMES",
+      "DKV2-VEC-05-BOUNDARY-TAU-MAX",
+      "DKV2-VEC-01-COMMIT-RECEIPTED",
+      "DKV2-VEC-01-COMMIT-RECEIPTED",
+      "DKV2-VEC-01-COMMIT-RECEIPTED"
+    ],
+    "byte_len": 512,
+    "sha256": "248e667d7fd2531181d6f27b4558c1d4baac25c9c8c13e7ca9e008a774d038c1",
+    "hex": "444b02003f6666663d4ccccd3d4ccccd3f000000000001a2367b9b000007933342cf4b7c6e6cba1371c4c40f21f29d44fb017c0f36ba849721a457962b33e734444b02003d4ccccd3f59999a3dcccccd3f000000000001a2367b9fd2000b6000cd062fe08546840727a0b03038266fa39bf53ff5a834d53070ae4ab577d57472444b020000000000000000003f8000003f000000000001a2367bc20f0030bfffd42b60ec7c0882bfd57c807d220943d7a351d213b30fe7065f785d240a31afe4444b02003f0000003e8000003e8000003e800000000000000000000001ff000063de24171c647cba27684910fa68ad2b64550d6ffe2c0a01a14aba1eade0200c444b02003f80000000000000000000003f800000000003bb2cc3d8000082ffffec7f9b902bbc669bd4a11cc771b1a515d08644a061567442902bfa0e1a6e4946444b02003f6666663d4ccccd3d4ccccd3f000000000001a2367b9b000007933342cf4b7c6e6cba1371c4c40f21f29d44fb017c0f36ba849721a457962b33e734444b02003f6666663d4ccccd3d4ccccd3f000000000001a2367b9b000007933342cf4b7c6e6cba1371c4c40f21f29d44fb017c0f36ba849721a457962b33e734444b02003f6666663d4ccccd3d4ccccd3f000000000001a2367b9b000007933342cf4b7c6e6cba1371c4c40f21f29d44fb017c0f36ba849721a457962b33e734"
+  },
+  "bundle_sha256": "e03eb67128b87bd3a92de5b58aa56725e7e0ddac92e6c956e7137e1bee3dc131"
+}
